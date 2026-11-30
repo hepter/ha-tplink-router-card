@@ -36,6 +36,7 @@ export interface MappedTrackerRow {
   deviceId?: string;
   // Device of another integration that declares the client's MAC (tplink_router / tplink_deco).
   linkedDeviceId?: string;
+  linkedIconDeviceId?: string;
   linkedDeviceName?: string;
   linkedIntegration?: string;
   name: string;
