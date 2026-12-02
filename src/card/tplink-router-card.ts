@@ -50,6 +50,7 @@ import {
   routerHardwareDevices,
 } from "../utils/linked-device";
 import type { LinkedDevice } from "../utils/linked-device";
+import { resolveAccessPointClients } from "../utils/access-point-clients";
 import type {
   ConfigEntry,
   DeviceRegistryEntry,
@@ -1629,6 +1630,9 @@ export class TplinkRouterCard extends LitElement {
           }),
         ),
       );
+      if (this._config?.resolve_access_point_clients !== false) {
+        rows = resolveAccessPointClients(rows, this.hass.states);
+      }
     }
 
     if (rows.length > 0 || !this._loading) {
