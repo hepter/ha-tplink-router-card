@@ -28,6 +28,7 @@ export interface TplinkRouterCardConfig {
   hide_filter_section?: boolean;
   shift_click_underline?: boolean;
   show_hidden_entities?: boolean;
+  linked_client_icons_only?: boolean;
   header_action_render?: "icon" | "name" | "icon_name";
   row_action_render?: "icon" | "name" | "icon_name";
   header_action_groups?: string[];

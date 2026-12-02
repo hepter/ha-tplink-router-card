@@ -467,6 +467,7 @@ Options:
 - `txrx_color`: Enable colorized TX/RX speed levels.
 - `updown_color`: Enable colorized upload/download speeds.
 - `show_hidden_entities`: Show hidden switch/button entities in action areas. Default `false`.
+- `linked_client_icons_only` (`tplink_router`): Set to `true` to hide the device icon next to a client name when no other integration matches its MAC. Clicking the name still opens the tracker. Router and mesh node icons and the `linkedDevice` column are unchanged. Default `false`.
 - `header_action_render`: Header action button style: `icon | name | icon_name`. Default `icon`. Works across all supported integrations when header actions exist.
 - `row_action_render`: Row action button style: `icon | name | icon_name`. Default `icon`. Currently effective for Omada row actions (`omada` / `omada_open_api` / `tplink_omada`).
 - `header_action_groups`: Which header action groups to show. Keys: `wifi`, `guest`, `iot`, `mlo`, `reboot`, `scanning`, `controller`, `vpn`, `dhcp`, `wan`; `all` shows every group, `none` hides every header action, an empty list (what the card editor stores when nothing is selected) keeps the default. Default `[wifi, guest, reboot, scanning, controller]`. See "Header action groups" below.
