@@ -11,7 +11,8 @@
 - `tplink_omada`: the controller device (Home Assistant 2026.10+) is shown as a `Controller` row.
 - `omada_open_api` 1.12 auto-discovered trackers: RSSI, SNR and signal quality attributes are read, and `connectedTo` falls back to the client's parent device.
 - Action icons fall back to role and name based icons when an integration publishes no `icon` attribute.
-- `tplink_router` / `tplink_deco`: opt-in `linkedDevice` column with the device of another integration that declares the client's MAC, and that integration's name; the name opens the device page.
+- `tplink_router` / `tplink_deco` (#18): the optional `linkedDevice` column opens the Home Assistant device that another integration registers for a client's MAC. The column stays empty on router and mesh node rows.
+- `tplink_router`: set `linked_client_icons_only: true` to hide the name-column icon on clients without a matching device from another integration. Router and mesh node icons are unaffected. The option is off by default.
 - Virtual lab: the BE230 mock serves the EasyMesh node list in the `tplinkrouterc6u` 5.37 shape (main router, wireless satellite, cabled two-hop satellite, disconnected satellite) and can run next to the `lab` profile on another port; the Omada mock serves the controller status and update info required by core `tplink_omada` on Home Assistant 2026.10+ and accepts form-encoded Open API token refreshes.
 
 ### Fixed

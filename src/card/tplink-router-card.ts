@@ -387,6 +387,7 @@ export class TplinkRouterCard extends LitElement {
       header_action_render: "icon",
       row_action_render: "icon",
       ...normalized,
+      linked_client_icons_only: config?.linked_client_icons_only === true,
       columns: undefined,
       column_layout: normalizedColumnLayout.length > 0 ? normalizedColumnLayout : undefined,
       default_filters: normalizedDefaultFilters ?? undefined,
@@ -1335,6 +1336,12 @@ export class TplinkRouterCard extends LitElement {
     return entryDomain === "tplink_router" || entryDomain === "tplink_deco";
   }
 
+  private _nameDeviceIconId(row: RowData, entryDomain: string | undefined) {
+    if (entryDomain !== "tplink_router") return undefined;
+    if (this._config?.linked_client_icons_only && row.unlinkedClient) return undefined;
+    return row.linkedIconDeviceId ?? row.deviceId;
+  }
+
   private _isNameClickable(row: RowData, entryDomain: string | undefined) {
     if (this._isOmadaDomain(entryDomain)) {
       return Boolean(row.deviceId);
@@ -1589,6 +1596,9 @@ export class TplinkRouterCard extends LitElement {
       );
 
       const linkedDevices = this._getLinkedDeviceIndex(entryId);
+      const routerHardware = entryDomain === "tplink_router"
+        ? routerHardwareDevices(this._deviceRegistry, SUPPORTED_ENTRY_DOMAINS)
+        : undefined;
       rows = applyMeshSignalScale(
         applyMeshParentNames(
           entities.map((state) => {
@@ -1597,11 +1607,22 @@ export class TplinkRouterCard extends LitElement {
               this._config?.speed_unit ?? "MBps",
               linkRateUnit,
             );
+            const deviceId = trackerDeviceIdByEntity.get(state.entity_id);
+            const ownHardware = Boolean(deviceId && routerHardware?.has(deviceId));
+            // A Deco client tracker can belong to its parent node's HA device.
+            const isDecoNode = entryDomain === "tplink_deco" &&
+              String(state.attributes.device_type ?? state.attributes.type ?? "").toLowerCase() === "deco";
+            const isClient = !row.meshRole && !ownHardware && !isDecoNode;
             const linked = linkedDevices.get(row.macNormalized);
+            const icon = entryDomain === "tplink_router" && linked
+              ? resolveDeviceIconTarget({ deviceId, linkedDeviceId: linked.deviceId, meshRole: row.meshRole }, ownHardware)
+              : null;
             return {
               ...row,
-              deviceId: trackerDeviceIdByEntity.get(state.entity_id),
-              linkedDeviceId: linked?.deviceId,
+              deviceId,
+              linkedDeviceId: isClient ? linked?.deviceId : undefined,
+              unlinkedClient: isClient && !linked,
+              linkedIconDeviceId: icon?.linked ? icon.deviceId : undefined,
               linkedDeviceName: linked ? linked.name || row.name : undefined,
               linkedIntegration: linked?.integration,
             } as RowData;
@@ -2525,7 +2546,7 @@ export class TplinkRouterCard extends LitElement {
       {
         key: "linkedDevice",
         label: t("columns.linkedDevice"),
-        sort: (row: RowData) => row.linkedDeviceName ?? null,
+        sort: (row: RowData) => row.linkedDeviceId ? row.linkedDeviceName ?? null : null,
       },
       {
         key: "packetsSent",
@@ -2714,11 +2735,6 @@ export class TplinkRouterCard extends LitElement {
 
     const allowedSortKeys = new Set(displayColumns.map((col) => col.key));
     const activeSorts = this._sorts.filter((sort) => allowedSortKeys.has(sort.key));
-
-    const routerHardware =
-      entryDomain === "tplink_router"
-        ? routerHardwareDevices(this._deviceRegistry, SUPPORTED_ENTRY_DOMAINS)
-        : new Set<string>();
 
     const sorted = [...filtered].sort((a, b) => {
       for (const sort of activeSorts) {
@@ -3303,19 +3319,14 @@ export class TplinkRouterCard extends LitElement {
                 // tracker_as_device is on): the icon opens the device of the integration that
                 // declares the same MAC. Mesh nodes keep the router's own device.
                 const linkedIntegration = this._integrationTitle(row.linkedIntegration);
-                const linkedDeviceLabel = row.linkedDeviceId
+                const linkedDeviceLabel = row.linkedDeviceId || row.linkedIconDeviceId
                   ? linkedIntegration
                     ? `${row.linkedDeviceName} (${linkedIntegration})`
                     : `${row.linkedDeviceName}`
                   : "";
-                const iconTarget = resolveDeviceIconTarget(
-                  row,
-                  Boolean(row.deviceId && routerHardware.has(row.deviceId)),
-                );
-                const nameDeviceId = iconTarget?.deviceId;
-                const showDeviceIcon = entryDomain === "tplink_router" && Boolean(nameDeviceId);
+                const nameDeviceId = this._nameDeviceIconId(row, entryDomain);
                 const deviceTooltipLabel = t("actions.goToDevice", {
-                  name: iconTarget?.linked ? linkedDeviceLabel : row.name,
+                  name: row.linkedIconDeviceId ? linkedDeviceLabel : row.name,
                 });
                 const cells: Record<string, unknown> = {
                   name: nameClickable
@@ -3327,7 +3338,7 @@ export class TplinkRouterCard extends LitElement {
                           >
                             ${row.name}
                           </button>
-                          ${showDeviceIcon && nameDeviceId
+                          ${nameDeviceId
                         ? html`
                                 <button
                                   class="name-device-link"
@@ -3741,6 +3752,7 @@ export class TplinkRouterCard extends LitElement {
         { name: "txrx_color", selector: { boolean: {} } },
         { name: "updown_color", selector: { boolean: {} } },
         { name: "show_hidden_entities", selector: { boolean: {} } },
+        { name: "linked_client_icons_only", selector: { boolean: {} } },
         {
           name: "header_action_render",
           selector: {
@@ -3880,6 +3892,8 @@ export class TplinkRouterCard extends LitElement {
             return t("editor.updownColor");
           case "show_hidden_entities":
             return t("editor.showHiddenEntities");
+          case "linked_client_icons_only":
+            return t("editor.linkedClientIconsOnly");
           case "header_action_render":
             return t("editor.headerActionRender");
           case "row_action_render":
@@ -3917,6 +3931,9 @@ export class TplinkRouterCard extends LitElement {
         }
         if (schema.name === "updown_color") {
           return t("editor.updownColorHelp");
+        }
+        if (schema.name === "linked_client_icons_only") {
+          return t("editor.linkedClientIconsOnlyHelp");
         }
         if (schema.name === "show_hidden_entities") {
           return t("editor.showHiddenEntitiesHelp");
