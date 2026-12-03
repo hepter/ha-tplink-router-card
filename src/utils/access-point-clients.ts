@@ -1,5 +1,4 @@
 import type { HassEntity } from "../core/types";
-import { isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
 import {
   isTrackerStateOnline,
   normalizeBand,
@@ -11,8 +10,28 @@ import {
 
 const BAND_LABELS = { "2g": "2G", "5g": "5G", "6g": "6G" } as const;
 
-const isWirelessAccessPointTracker = (state: HassEntity): boolean => {
-  if (!isLikelyOmadaTrackerByAttrs(state) || !isTrackerStateOnline(state.state)) return false;
+/** Integrations whose device trackers report the access point a client is connected to. */
+export const ACCESS_POINT_PLATFORMS: ReadonlySet<string> = new Set([
+  "omada_open_api",
+  "tplink_omada",
+  "omada",
+]);
+
+export interface ResolveAccessPointOptions {
+  /** Integration (entity registry platform) of a device tracker, if known. */
+  platformOf: (entityId: string) => string | undefined;
+  /** Whether a router row is a client (not the router, a mesh node or a Deco unit). */
+  isClientRow: (row: MappedTrackerRow) => boolean;
+}
+
+const isWirelessAccessPointTracker = (
+  state: HassEntity,
+  platformOf: ResolveAccessPointOptions["platformOf"],
+): boolean => {
+  if (!state.entity_id.startsWith("device_tracker.")) return false;
+  const platform = platformOf(state.entity_id);
+  if (!platform || !ACCESS_POINT_PLATFORMS.has(platform)) return false;
+  if (!isTrackerStateOnline(state.state)) return false;
   const attrs = state.attributes as Record<string, unknown>;
   if (attrs.wireless === false) return false;
   const type = String(attrs.connection_type ?? "").toLowerCase();
@@ -21,33 +40,33 @@ const isWirelessAccessPointTracker = (state: HassEntity): boolean => {
 };
 
 /**
- * A router only sees the cable of an access point that is connected to it (an Omada EAP, for
- * example), so every client of that access point shows up on the router as "wired". When another
- * integration tracks the same client (same MAC, else same IP) as wireless on an access point, the
- * row shows that instead: its network, its band and the access point it is connected to.
- * Rows that are not wired, and clients no access point reports, are left as they are.
+ * Opt-in (`resolve_access_point_clients: true`). A router only sees the cable of an access point
+ * that is connected to it, so every client of that access point shows on the router as wired.
+ * An online wired client row is updated only when exactly one online wireless tracker of a known
+ * access point integration has the same MAC. There is no IP fallback, and a MAC reported by more
+ * than one access point tracker is skipped, so nothing is guessed when the data conflicts.
+ * Every other row is returned unchanged (same object).
  */
 export const resolveAccessPointClients = <T extends MappedTrackerRow>(
   rows: T[],
   states: Record<string, HassEntity>,
+  options: ResolveAccessPointOptions,
 ): T[] => {
-  const byMac = new Map<string, HassEntity>();
-  const byIp = new Map<string, HassEntity>();
+  const byMac = new Map<string, HassEntity | null>();
   for (const state of Object.values(states)) {
-    if (!isWirelessAccessPointTracker(state)) continue;
+    if (!isWirelessAccessPointTracker(state, options.platformOf)) continue;
     const attrs = state.attributes as Record<string, unknown>;
     const mac = normalizeMac(String(attrs.mac ?? attrs.mac_address ?? ""));
-    if (mac) byMac.set(mac, state);
-    const ip = String(attrs.ip ?? attrs.ip_address ?? "").trim();
-    if (ip) byIp.set(ip, state);
+    if (!mac) continue;
+    // Two trackers with the same MAC: ambiguous, so the MAC is not used.
+    byMac.set(mac, byMac.has(mac) ? null : state);
   }
-  if (byMac.size === 0 && byIp.size === 0) return rows;
+  if (byMac.size === 0) return rows;
 
   return rows.map((row) => {
-    if (row.connectionType !== "wired" || row.meshRole) return row;
-    const source =
-      (row.macNormalized ? byMac.get(row.macNormalized) : undefined) ??
-      (row.ip && row.ip !== "—" ? byIp.get(row.ip) : undefined);
+    if (!row.isOnline || row.connectionType !== "wired" || row.meshRole) return row;
+    if (!row.macNormalized || !options.isClientRow(row)) return row;
+    const source = byMac.get(row.macNormalized);
     if (!source) return row;
     const attrs = source.attributes as Record<string, unknown>;
     const ssid = String(attrs.ssid ?? "").trim();
