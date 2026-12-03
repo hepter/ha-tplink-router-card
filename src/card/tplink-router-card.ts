@@ -1597,6 +1597,7 @@ export class TplinkRouterCard extends LitElement {
       );
 
       const linkedDevices = this._getLinkedDeviceIndex(entryId);
+      const clientEntityIds = new Set<string>();
       const routerHardware = entryDomain === "tplink_router"
         ? routerHardwareDevices(this._deviceRegistry, SUPPORTED_ENTRY_DOMAINS)
         : undefined;
@@ -1614,6 +1615,7 @@ export class TplinkRouterCard extends LitElement {
             const isDecoNode = entryDomain === "tplink_deco" &&
               String(state.attributes.device_type ?? state.attributes.type ?? "").toLowerCase() === "deco";
             const isClient = !row.meshRole && !ownHardware && !isDecoNode;
+            if (isClient) clientEntityIds.add(state.entity_id);
             const linked = linkedDevices.get(row.macNormalized);
             const icon = entryDomain === "tplink_router" && linked
               ? resolveDeviceIconTarget({ deviceId, linkedDeviceId: linked.deviceId, meshRole: row.meshRole }, ownHardware)
@@ -1630,8 +1632,14 @@ export class TplinkRouterCard extends LitElement {
           }),
         ),
       );
-      if (this._config?.resolve_access_point_clients !== false) {
-        rows = resolveAccessPointClients(rows, this.hass.states);
+      if (this._config?.resolve_access_point_clients === true) {
+        const platformByEntity = new Map(
+          this._entityRegistry.map((item) => [item.entity_id, item.platform] as const),
+        );
+        rows = resolveAccessPointClients(rows, this.hass.states, {
+          platformOf: (entityId) => platformByEntity.get(entityId),
+          isClientRow: (row) => clientEntityIds.has(row.entity_id),
+        });
       }
     }
 
