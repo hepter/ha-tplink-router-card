@@ -29,7 +29,7 @@ export interface TplinkRouterCardConfig {
   shift_click_underline?: boolean;
   show_hidden_entities?: boolean;
   linked_client_icons_only?: boolean;
-  // Show a router client that an access point reports as wireless with that access point's network and band (default on).
+  // Show a router client that an access point reports as wireless with that access point's network and band. Opt-in (default off).
   resolve_access_point_clients?: boolean;
   header_action_render?: "icon" | "name" | "icon_name";
   row_action_render?: "icon" | "name" | "icon_name";
