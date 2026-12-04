@@ -389,6 +389,7 @@ export class TplinkRouterCard extends LitElement {
       row_action_render: "icon",
       ...normalized,
       linked_client_icons_only: config?.linked_client_icons_only === true,
+      resolve_access_point_clients: config?.resolve_access_point_clients === true,
       columns: undefined,
       column_layout: normalizedColumnLayout.length > 0 ? normalizedColumnLayout : undefined,
       default_filters: normalizedDefaultFilters ?? undefined,
@@ -1554,7 +1555,9 @@ export class TplinkRouterCard extends LitElement {
 
     const entryId = this._selectedEntryId;
     if (!entryId) return [];
-    const cachedRows = ROWS_CACHE_BY_ENTRY.get(entryId);
+    const resolveAP = this._config?.resolve_access_point_clients === true;
+    const cacheKey = `${resolveAP ? "ap" : "router"}:${entryId}`;
+    const cachedRows = ROWS_CACHE_BY_ENTRY.get(cacheKey);
     const registryPending =
       this._loading && this._entityRegistry.length === 0 && !this._registryFailed;
     if (registryPending && cachedRows) {
@@ -1632,7 +1635,7 @@ export class TplinkRouterCard extends LitElement {
           }),
         ),
       );
-      if (this._config?.resolve_access_point_clients === true) {
+      if (resolveAP) {
         const platformByEntity = new Map(
           this._entityRegistry.map((item) => [item.entity_id, item.platform] as const),
         );
@@ -1644,7 +1647,7 @@ export class TplinkRouterCard extends LitElement {
     }
 
     if (rows.length > 0 || !this._loading) {
-      ROWS_CACHE_BY_ENTRY.set(entryId, rows);
+      ROWS_CACHE_BY_ENTRY.set(cacheKey, rows);
     }
 
     if (rows.length === 0 && cachedRows && this._loading) {

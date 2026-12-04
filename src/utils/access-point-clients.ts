@@ -80,9 +80,9 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
       connectionType: network === "unknown" || network === "wired" ? "wifi" : network,
       band: bandType === "unknown" ? row.band : BAND_LABELS[bandType],
       bandType: bandType === "unknown" ? row.bandType : bandType,
-      apName: apName ?? row.apName,
-      apNameValue: apName ?? row.apNameValue,
-      apIsMainNode: apName ? false : row.apIsMainNode,
+      apName: apName ?? "—",
+      apNameValue: apName,
+      apIsMainNode: false,
     };
   });
 };

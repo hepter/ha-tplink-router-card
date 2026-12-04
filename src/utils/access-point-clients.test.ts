@@ -44,6 +44,15 @@ describe("resolveAccessPointClients", () => {
     expect(resolved.connectionType).toBe("wifi");
   });
 
+  it("clears the router name and main badge when the matching AP tracker does not name its AP", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", ap_name: "*Archer" });
+    const phone = state(omadaClient.entity_id, { mac: row.mac, ssid: "Home", band: "5 GHz" });
+    const [resolved] = resolveAccessPointClients([row], { [phone.entity_id]: phone }, options());
+    expect(resolved).toMatchObject({
+      connectionType: "wifi", band: "5G", apName: "—", apNameValue: null, apIsMainNode: false,
+    });
+  });
+
   it("does not match by IP: a different device with the same IP stays wired", () => {
     const row = routerRow({ connection: "wired", mac: "aa:bb:cc:dd:ee:ff", ip: "192.168.0.10" });
     expect(resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, options())[0]).toBe(row);
