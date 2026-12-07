@@ -2793,7 +2793,11 @@ export class TplinkRouterCard extends LitElement {
       scaleMax: number,
       colorized: boolean,
     ) => {
-      if (mbps === null || !Number.isFinite(mbps) || mbps <= 0) return displayValue;
+      // Idle reads muted, so a client with traffic stands out; the lowest traffic band uses the
+      // primary text color (it used the same slate gray as an idle cell).
+      if (mbps === null || !Number.isFinite(mbps) || mbps <= 0) {
+        return colorized ? html`<span class="muted">${displayValue}</span>` : displayValue;
+      }
       const safeMax = Math.max(scaleMax, 1);
       const percent = Math.max(0, Math.min(100, (mbps / safeMax) * 100));
       const tooltipDetails = {
