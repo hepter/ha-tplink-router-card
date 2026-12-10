@@ -155,21 +155,6 @@ export const cardStyles = css`
     --mdc-icon-size: 22px;
   }
 
-  button.chip.upnp {
-    border: none;
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-  }
-
-  button.chip.upnp:hover {
-    background: rgb(127 127 127 / 20%);
-  }
-
-  button.chip.upnp.down {
-    color: var(--error-color, #db4437);
-  }
-
   .chip.compact {
     padding: 2px 8px;
     font-size: 11px;
