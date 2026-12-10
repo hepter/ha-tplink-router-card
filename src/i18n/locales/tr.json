@@ -22,7 +22,11 @@
     "speedTooltipMbps": "Mbps: {value}/{max}",
     "cpuUsage": "CPU kullanımı: {value}",
     "memUsage": "Bellek kullanımı: {value}",
-    "meshSignalLevel": "Backhaul sinyal seviyesi {level}"
+    "meshSignalLevel": "Backhaul sinyal seviyesi {level}",
+    "upnpWanStatus": "İnternet (UPnP/IGD): {value}",
+    "upnpDownload": "İndirme hızı (UPnP/IGD). Alınan: {value}",
+    "upnpUpload": "Yükleme hızı (UPnP/IGD). Gönderilen: {value}",
+    "upnpUptime": "WAN çalışma süresi (UPnP/IGD)"
   },
   "labels": {
     "adoptFailed": "Benimseme başarısız",
@@ -188,7 +192,11 @@
     "columnLayoutMaxWidthHelp": "Sütun max-width CSS değeri. Sadece sayı girilirse px kabul edilir (ör. 100 => 100px).",
     "columnFixedNone": "Yok",
     "columnFixedStart": "Başlangıç",
-    "columnFixedEnd": "Bitiş"
+    "columnFixedEnd": "Bitiş",
+    "resolveAccessPointClients": "Erişim noktası istemcilerini ağlarıyla göster (tplink_router, tplink_deco)",
+    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir.",
+    "showUpnpStats": "UPnP/IGD WAN bilgilerini göster (tplink_router, tplink_deco)",
+    "showUpnpStatsHelp": "Aynı router'ın UPnP/IGD entegrasyonunu (MAC ile eşleşen) kullanır: internet durumu, indirme ve yükleme hızı, WAN çalışma süresi. Router'ın MAC adresine sahip tek bir UPnP/IGD cihazı yoksa hiçbir şey gösterilmez. Bir değere dokunmak varlığını açar."
   },
   "errors": {
     "lists": "Veri listeleri alınamadı. Yönetici yetkisi gerekebilir."
