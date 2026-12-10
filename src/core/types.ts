@@ -31,8 +31,6 @@ export interface TplinkRouterCardConfig {
   linked_client_icons_only?: boolean;
   // Show a router client that an access point reports as wireless with that access point's network and band. Opt-in (default off).
   resolve_access_point_clients?: boolean;
-  // Show the router's WAN status, speeds, uptime and public IP from the UPnP/IGD integration of the same router. Opt-in (default off).
-  show_upnp_stats?: boolean;
   header_action_render?: "icon" | "name" | "icon_name";
   row_action_render?: "icon" | "name" | "icon_name";
   header_action_groups?: string[];
@@ -70,7 +68,6 @@ export interface EntityRegistryEntry {
   hidden_by?: string | null;
   disabled_by?: string | null;
   options?: Record<string, unknown>;
-  translation_key?: string | null;
 }
 
 export interface DeviceRegistryEntry {
