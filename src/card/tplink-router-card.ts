@@ -363,6 +363,14 @@ export class TplinkRouterCard extends LitElement {
       type: "custom:tplink-router-card",
     };
     const allColumnKeys = new Set<string>(["name", ...ALL_COLUMN_KEYS]);
+    const previousDefaultSort = this._config?.default_sort;
+    const sortKey = config?.default_sort?.key;
+    const sortDirection = config?.default_sort?.direction ?? "asc";
+    const defaultSort: SortState | undefined =
+      typeof sortKey === "string" && allColumnKeys.has(sortKey) &&
+        (sortDirection === "asc" || sortDirection === "desc")
+        ? { key: sortKey, direction: sortDirection }
+        : undefined;
     // Backward compatibility:
     // - Prefer the new object-based `column_layout` as the primary source.
     // - If missing, transparently map legacy string-array `columns` into `column_layout`.
@@ -393,9 +401,16 @@ export class TplinkRouterCard extends LitElement {
       columns: undefined,
       column_layout: normalizedColumnLayout.length > 0 ? normalizedColumnLayout : undefined,
       default_filters: normalizedDefaultFilters ?? undefined,
+      default_sort: defaultSort,
       upload_speed_color_max: uploadSpeedColorMax,
       download_speed_color_max: downloadSpeedColorMax,
     };
+    if (
+      previousDefaultSort?.key !== defaultSort?.key ||
+      previousDefaultSort?.direction !== defaultSort?.direction
+    ) {
+      this._sorts = defaultSort ? [defaultSort] : [];
+    }
     this._initializeFilters(previousEntryId);
     this._loadRegistries();
     if (this._loaded && previousEntryId !== this._config.entry_id) {
@@ -3318,7 +3333,7 @@ export class TplinkRouterCard extends LitElement {
                                         <span class="sort-indicator ${direction}">
                                           ${direction === "asc" ? "▲" : "▼"}
                                         </span>
-                                        ${this._sorts.length > 1
+                                        ${activeSorts.length > 1
                       ? html`<span class="sort-order">${index + 1}</span>`
                       : ""}
                                       `
@@ -3853,6 +3868,36 @@ export class TplinkRouterCard extends LitElement {
           },
         },
         {
+          name: "default_sort",
+          type: "expandable",
+          schema: [
+            {
+              name: "key",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "none", label: t("editor.defaultSortNone") },
+                    ...columnOptions,
+                  ],
+                },
+              },
+            },
+            {
+              name: "direction",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "asc", label: t("editor.defaultSortAscending") },
+                    { value: "desc", label: t("editor.defaultSortDescending") },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        {
           name: "column_layout",
           selector: {
             object: {
@@ -3935,6 +3980,12 @@ export class TplinkRouterCard extends LitElement {
             return t("editor.uploadSpeedColorMax");
           case "download_speed_color_max":
             return t("editor.downloadSpeedColorMax");
+          case "default_sort":
+            return t("editor.defaultSort");
+          case "key":
+            return t("editor.defaultSortColumn");
+          case "direction":
+            return t("editor.defaultSortDirection");
           case "column_layout":
             return t("editor.columnLayout");
           default:
@@ -3942,6 +3993,9 @@ export class TplinkRouterCard extends LitElement {
         }
       },
       computeHelper: (schema: { name?: string }) => {
+        if (schema.name === "default_sort") {
+          return t("editor.defaultSortHelp");
+        }
         if (schema.name === "column_layout") {
           return t("editor.columnLayoutHelp");
         }
