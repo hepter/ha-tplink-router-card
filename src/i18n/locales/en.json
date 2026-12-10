@@ -22,11 +22,7 @@
     "speedTooltipMbps": "Mbps: {value}/{max}",
     "cpuUsage": "CPU usage: {value}",
     "memUsage": "Memory usage: {value}",
-    "meshSignalLevel": "Backhaul signal level {level}",
-    "upnpWanStatus": "Internet (UPnP/IGD): {value}",
-    "upnpDownload": "Download speed (UPnP/IGD). Received: {value}",
-    "upnpUpload": "Upload speed (UPnP/IGD). Sent: {value}",
-    "upnpUptime": "WAN uptime (UPnP/IGD)"
+    "meshSignalLevel": "Backhaul signal level {level}"
   },
   "labels": {
     "adoptFailed": "Adopt Failed",
@@ -194,9 +190,7 @@
     "columnFixedStart": "Start",
     "columnFixedEnd": "End",
     "resolveAccessPointClients": "Show access point clients with their network (tplink_router, tplink_deco)",
-    "resolveAccessPointClientsHelp": "A client the router sees as Wired, and that exactly one access point integration (Omada) reports as wireless with the same MAC, shows that network, band and access point.",
-    "showUpnpStats": "Show WAN figures from UPnP/IGD (tplink_router, tplink_deco)",
-    "showUpnpStatsHelp": "Uses the UPnP/IGD integration of the same router (matched by MAC): internet status, download and upload speed, WAN uptime, and the public IP when the router does not report one. Tap a figure to open its entity."
+    "resolveAccessPointClientsHelp": "A client the router sees as Wired, and that exactly one access point integration (Omada) reports as wireless with the same MAC, shows that network, band and access point."
   },
   "errors": {
     "lists": "Could not load lists. Admin rights may be required."

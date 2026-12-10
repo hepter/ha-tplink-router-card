@@ -22,11 +22,7 @@
     "speedTooltipMbps": "Mbps: {value}/{max}",
     "cpuUsage": "CPU kullanımı: {value}",
     "memUsage": "Bellek kullanımı: {value}",
-    "meshSignalLevel": "Backhaul sinyal seviyesi {level}",
-    "upnpWanStatus": "İnternet (UPnP/IGD): {value}",
-    "upnpDownload": "İndirme hızı (UPnP/IGD). Alınan: {value}",
-    "upnpUpload": "Yükleme hızı (UPnP/IGD). Gönderilen: {value}",
-    "upnpUptime": "WAN çalışma süresi (UPnP/IGD)"
+    "meshSignalLevel": "Backhaul sinyal seviyesi {level}"
   },
   "labels": {
     "adoptFailed": "Benimseme başarısız",
@@ -194,9 +190,7 @@
     "columnFixedStart": "Başlangıç",
     "columnFixedEnd": "Bitiş",
     "resolveAccessPointClients": "Erişim noktası istemcilerini ağlarıyla göster (tplink_router, tplink_deco)",
-    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir.",
-    "showUpnpStats": "UPnP/IGD WAN bilgilerini göster (tplink_router, tplink_deco)",
-    "showUpnpStatsHelp": "Aynı router'ın UPnP/IGD entegrasyonunu (MAC ile eşleşen) kullanır: internet durumu, indirme ve yükleme hızı, WAN çalışma süresi ve router bildirmiyorsa genel IP. Bir değere dokunmak varlığını açar."
+    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir."
   },
   "errors": {
     "lists": "Veri listeleri alınamadı. Yönetici yetkisi gerekebilir."
