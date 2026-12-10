@@ -156,9 +156,15 @@ const TPLINK_ROUTER_COLUMN_KEYS = [
   ...ROUTER_CLIENT_LINK_COLUMN_KEYS,
 ] as const;
 
+// Columns of access point clients on a router entry (`resolve_access_point_clients`): the router
+// has no SNR, RSSI percentage or SSID of its own, so they are filled from the access point. All
+// three are opt-in: the router's own clients never have them.
+export const ACCESS_POINT_RADIO_COLUMN_KEYS = ["snr", "signalStrength", "ssid"] as const;
+
 // Opt-in only for these domains; other domains show the same keys by default.
 const DOMAIN_OPT_IN_COLUMN_KEYS: Partial<Record<SupportedIntegrationDomain, readonly ColumnKey[]>> = {
-  tplink_router: TPLINK_ROUTER_MESH_COLUMN_KEYS,
+  tplink_router: [...TPLINK_ROUTER_MESH_COLUMN_KEYS, "snr", "signalStrength"],
+  tplink_deco: ["snr", "signalStrength"],
 };
 
 export const getOptInColumnsForDomain = (domain?: string): ReadonlySet<string> =>
@@ -179,10 +185,15 @@ const DOMAIN_COLUMN_KEYS: Record<SupportedIntegrationDomain, readonly ColumnKey[
 
 export const getAllowedColumnsForDomain = (
   domain?: string,
+  options: { resolveAccessPointClients?: boolean } = {},
 ): readonly ColumnKey[] => {
   if (!domain) return COMMON_COLUMN_KEYS;
   if (domain in DOMAIN_COLUMN_KEYS) {
-    return DOMAIN_COLUMN_KEYS[domain as SupportedIntegrationDomain];
+    const keys = DOMAIN_COLUMN_KEYS[domain as SupportedIntegrationDomain];
+    const routerDomain = domain === "tplink_router" || domain === "tplink_deco";
+    return options.resolveAccessPointClients && routerDomain
+      ? [...keys, ...ACCESS_POINT_RADIO_COLUMN_KEYS]
+      : keys;
   }
   return COMMON_COLUMN_KEYS;
 };
