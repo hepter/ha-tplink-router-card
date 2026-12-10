@@ -37,10 +37,19 @@ describe("findUpnpDevice", () => {
     expect(findUpnpDevice(devices, router)?.id).toBe("igd");
   });
 
-  it("falls back to the router address when the UPnP device has no MAC", () => {
-    const devices = [router, upnp("igd", null, "192.168.0.1"), upnp("other", null, "10.0.0.1")];
-    expect(findUpnpDevice(devices, router, "192.168.0.1")?.id).toBe("igd");
-    expect(findUpnpDevice(devices, router)).toBeUndefined();
+  it("matches by MAC only: no MAC on either side shows nothing", () => {
+    // Same address, but no MAC on the UPnP/IGD device: not matched (no address fallback).
+    expect(findUpnpDevice([router, upnp("igd", null, "192.168.0.1")], router)).toBeUndefined();
+    // A router device without a MAC never matches, even if a UPnP/IGD device is the only one.
+    const noMac: DeviceRegistryEntry = { id: "router", identifiers: [["tplink_router", "1"]] };
+    expect(findUpnpDevice([noMac, upnp("igd", "40:ae:30:cd:b2:e0")], noMac)).toBeUndefined();
+    expect(findUpnpDevice([upnp("igd", "40:ae:30:cd:b2:e0")], undefined)).toBeUndefined();
+  });
+
+  it("does not use another router's UPnP/IGD device", () => {
+    expect(
+      findUpnpDevice([router, upnp("other", "02:00:00:00:00:09", "192.168.0.1")], router),
+    ).toBeUndefined();
   });
 
   it("does not guess between two matches and skips disabled devices", () => {
@@ -93,7 +102,8 @@ describe("collectUpnpStats", () => {
     entity("sensor.r_upload_speed", "upload_speed"),
     entity("sensor.r_data_received", "data_received"),
     entity("sensor.r_uptime", "uptime"),
-    entity("sensor.r_external_ip", "external_ip", { disabled_by: "user" }),
+    entity("sensor.r_external_ip", "external_ip"),
+    entity("sensor.r_uptime_disabled", "uptime", { disabled_by: "user" }),
     entity("sensor.r_data_sent", "data_sent"),
     entity("sensor.other_download_speed", "download_speed", { device_id: "other" }),
   ];
@@ -107,6 +117,7 @@ describe("collectUpnpStats", () => {
       state("sensor.r_data_received", "42001607707", "B"),
       state("sensor.r_uptime", "48.9", "h"),
       state("sensor.r_external_ip", "203.0.113.7"),
+      state("sensor.r_uptime_disabled", "1", "h"),
       state("sensor.r_data_sent", "unavailable"),
       state("sensor.other_download_speed", "99", "Mbit/s"),
     ].map((s) => [s.entity_id, s]),
@@ -123,8 +134,10 @@ describe("collectUpnpStats", () => {
 
   it("skips disabled, unavailable and other devices' entities", () => {
     const stats = collectUpnpStats(registry, states, "igd");
-    expect(stats.externalIp).toBeUndefined();
+    expect(stats.uptime?.entity_id).toBe("sensor.r_uptime");
     expect(stats.dataSent).toBeUndefined();
+    // The external IP is not used: the card's public IP comes only from the router integration.
+    expect(Object.values(stats).some((s) => s?.entity_id === "sensor.r_external_ip")).toBe(false);
     expect(collectUpnpStats(registry, states, undefined)).toEqual({});
   });
 

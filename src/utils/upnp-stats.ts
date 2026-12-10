@@ -7,13 +7,12 @@ export type UpnpStatKey =
   | "uploadSpeed"
   | "dataReceived"
   | "dataSent"
-  | "uptime"
-  | "externalIp";
+  | "uptime";
 
 export type UpnpStats = Partial<Record<UpnpStatKey, HassEntity>>;
 
 // The UPnP/IGD entity translation keys (Home Assistant core `upnp`). The "no rollover handling"
-// speed sensors and the packet counters are left out on purpose.
+// speed sensors, the packet counters and the external IP are left out on purpose.
 const KEY_BY_TRANSLATION: Record<string, UpnpStatKey> = {
   wan_status: "wanStatus",
   download_speed: "downloadSpeed",
@@ -21,7 +20,6 @@ const KEY_BY_TRANSLATION: Record<string, UpnpStatKey> = {
   data_received: "dataReceived",
   data_sent: "dataSent",
   uptime: "uptime",
-  external_ip: "externalIp",
 };
 
 const UNAVAILABLE = new Set(["unavailable", "unknown", ""]);
@@ -40,28 +38,23 @@ const macsOf = (device: DeviceRegistryEntry | undefined) =>
   );
 
 /**
- * The UPnP/IGD device of the selected router: the enabled `upnp` device with the router device's
- * MAC, else the one whose UPnP host is the router's address. Undefined when there is none, or when
- * more than one device matches (the card does not guess).
+ * The UPnP/IGD device of the selected router: the one enabled `upnp` device with the router
+ * device's MAC. Undefined when there is none, when the router device has no MAC, or when more than
+ * one device matches: there is no address fallback, so the card never shows another router's figures.
  */
 export const findUpnpDevice = (
   devices: readonly DeviceRegistryEntry[],
   routerDevice: DeviceRegistryEntry | undefined,
-  routerIp?: string,
 ): DeviceRegistryEntry | undefined => {
-  const candidates = devices.filter((device) => isUpnpDevice(device) && !device.disabled_by);
   const routerMacs = macsOf(routerDevice);
-  const byMac = candidates.filter((device) =>
-    [...macsOf(device)].some((mac) => routerMacs.has(mac)),
+  if (routerMacs.size === 0) return undefined;
+  const byMac = devices.filter(
+    (device) =>
+      isUpnpDevice(device) &&
+      !device.disabled_by &&
+      [...macsOf(device)].some((mac) => routerMacs.has(mac)),
   );
-  if (byMac.length === 1) return byMac[0];
-  if (byMac.length > 1 || !routerIp) return undefined;
-  const byHost = candidates.filter((device) =>
-    (device.identifiers ?? []).some(
-      ([domain, value]) => domain === "upnp_host" && value === routerIp,
-    ),
-  );
-  return byHost.length === 1 ? byHost[0] : undefined;
+  return byMac.length === 1 ? byMac[0] : undefined;
 };
 
 /**
