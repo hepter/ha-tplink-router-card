@@ -465,7 +465,7 @@ Options:
 - `entry_id`: Config entry to use. Selected from editor.
 - `speed_unit`: `MBps` (default) or `Mbps` for Up/Down columns.
 - `txrx_color`: Enable colorized TX/RX speed levels.
-- `updown_color`: Enable colorized upload/download speeds.
+- `updown_color`: Enable colorized upload/download speeds. Idle cells (`0`) are muted and the lowest traffic band uses the primary text color, so clients with traffic stand out.
 - `show_hidden_entities`: Show hidden switch/button entities in action areas. Default `false`.
 - `linked_client_icons_only` (`tplink_router`): Set to `true` to hide the device icon next to a client name when no other integration matches its MAC. Clicking the name still opens the tracker. Router and mesh node icons and the `linkedDevice` column are unchanged. Default `false`.
 - `resolve_access_point_clients` (`tplink_router`, `tplink_deco`): Opt-in, default `false`. A router only sees the cable of an access point connected to it, so every client of that access point shows as `Wired` / `LAN`. With `true`, an online wired client row shows the client's SSID as the connection, its band and the access point name when exactly one online wireless tracker of a known access point integration (`omada_open_api`, `tplink_omada`, `omada`) has the same MAC. If the matching tracker does not name its access point, the Access Point cell shows `—`. There is no IP matching, a MAC reported by more than one access point tracker is skipped, and the router, mesh nodes and Deco units are never changed.
