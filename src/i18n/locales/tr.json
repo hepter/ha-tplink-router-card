@@ -196,7 +196,7 @@
     "resolveAccessPointClients": "Erişim noktası istemcilerini ağlarıyla göster (tplink_router, tplink_deco)",
     "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir.",
     "showUpnpStats": "UPnP/IGD WAN bilgilerini göster (tplink_router, tplink_deco)",
-    "showUpnpStatsHelp": "Aynı router'ın UPnP/IGD entegrasyonunu (MAC ile eşleşen) kullanır: internet durumu, indirme ve yükleme hızı, WAN çalışma süresi ve router bildirmiyorsa genel IP. Bir değere dokunmak varlığını açar."
+    "showUpnpStatsHelp": "Aynı router'ın UPnP/IGD entegrasyonunu (MAC ile eşleşen) kullanır: internet durumu, indirme ve yükleme hızı, WAN çalışma süresi. Router'ın MAC adresine sahip tek bir UPnP/IGD cihazı yoksa hiçbir şey gösterilmez. Bir değere dokunmak varlığını açar."
   },
   "errors": {
     "lists": "Veri listeleri alınamadı. Yönetici yetkisi gerekebilir."

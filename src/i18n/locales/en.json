@@ -196,7 +196,7 @@
     "resolveAccessPointClients": "Show access point clients with their network (tplink_router, tplink_deco)",
     "resolveAccessPointClientsHelp": "A client the router sees as Wired, and that exactly one access point integration (Omada) reports as wireless with the same MAC, shows that network, band and access point.",
     "showUpnpStats": "Show WAN figures from UPnP/IGD (tplink_router, tplink_deco)",
-    "showUpnpStatsHelp": "Uses the UPnP/IGD integration of the same router (matched by MAC): internet status, download and upload speed, WAN uptime, and the public IP when the router does not report one. Tap a figure to open its entity."
+    "showUpnpStatsHelp": "Uses the UPnP/IGD integration of the same router (matched by MAC): internet status, download and upload speed, WAN uptime. Nothing is shown when no single UPnP/IGD device has the router's MAC. Tap a figure to open its entity."
   },
   "errors": {
     "lists": "Could not load lists. Admin rights may be required."
