@@ -195,7 +195,9 @@
     "columnLayoutMaxWidthHelp": "Column max-width CSS value. Number-only values are treated as px (for example 100 => 100px).",
     "columnFixedNone": "None",
     "columnFixedStart": "Start",
-    "columnFixedEnd": "End"
+    "columnFixedEnd": "End",
+    "resolveAccessPointClients": "Show access point clients with their network (tplink_router, tplink_deco)",
+    "resolveAccessPointClientsHelp": "A client the router sees as Wired, and that exactly one access point integration (Omada) reports as wireless with the same MAC, shows that network, band and access point."
   },
   "errors": {
     "lists": "Could not load lists. Admin rights may be required."

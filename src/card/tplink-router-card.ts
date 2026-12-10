@@ -3787,6 +3787,7 @@ export class TplinkRouterCard extends LitElement {
         { name: "updown_color", selector: { boolean: {} } },
         { name: "show_hidden_entities", selector: { boolean: {} } },
         { name: "linked_client_icons_only", selector: { boolean: {} } },
+        { name: "resolve_access_point_clients", selector: { boolean: {} } },
         {
           name: "header_action_render",
           selector: {
@@ -3958,6 +3959,8 @@ export class TplinkRouterCard extends LitElement {
             return t("editor.showHiddenEntities");
           case "linked_client_icons_only":
             return t("editor.linkedClientIconsOnly");
+          case "resolve_access_point_clients":
+            return t("editor.resolveAccessPointClients");
           case "header_action_render":
             return t("editor.headerActionRender");
           case "row_action_render":
@@ -4007,6 +4010,9 @@ export class TplinkRouterCard extends LitElement {
         }
         if (schema.name === "linked_client_icons_only") {
           return t("editor.linkedClientIconsOnlyHelp");
+        }
+        if (schema.name === "resolve_access_point_clients") {
+          return t("editor.resolveAccessPointClientsHelp");
         }
         if (schema.name === "show_hidden_entities") {
           return t("editor.showHiddenEntitiesHelp");

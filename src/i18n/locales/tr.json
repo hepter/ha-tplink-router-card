@@ -195,7 +195,9 @@
     "columnLayoutMaxWidthHelp": "Sütun max-width CSS değeri. Sadece sayı girilirse px kabul edilir (ör. 100 => 100px).",
     "columnFixedNone": "Yok",
     "columnFixedStart": "Başlangıç",
-    "columnFixedEnd": "Bitiş"
+    "columnFixedEnd": "Bitiş",
+    "resolveAccessPointClients": "Erişim noktası istemcilerini ağlarıyla göster (tplink_router, tplink_deco)",
+    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir."
   },
   "errors": {
     "lists": "Veri listeleri alınamadı. Yönetici yetkisi gerekebilir."
