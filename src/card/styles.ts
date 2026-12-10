@@ -1184,7 +1184,7 @@ export const cardStyles = css`
     --rate-great: #14b8a6;
     --rate-excellent: #3b82f6;
     --rate-ultra: #6366f1;
-    --ud-rate-bad: #94a3b8;
+    --ud-rate-bad: var(--primary-text-color);
     --ud-rate-poor: #60a5fa;
     --ud-rate-fair: #38bdf8;
     --ud-rate-good: #22d3ee;
