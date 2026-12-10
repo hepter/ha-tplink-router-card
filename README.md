@@ -479,6 +479,15 @@ Options:
   - `band`: `all | 2g | 5g | 6g`
   - `connection`: `all | wifi | wired | iot | guest`
   - `status`: `all | online | offline`
+- `default_sort`: Optional initial sort for one visible column. In the card editor, use **Initial sort** to select a column and direction. Omit the setting for the normal row order. Header clicks and Shift+click still change the sort until the card is reopened.
+  - `key`: A column key such as `name`, `ip`, or `down`. A column not shown in the card is ignored.
+  - `direction`: `asc` (default) or `desc`.
+  - Example:
+    ```yaml
+    default_sort:
+      key: down
+      direction: desc
+    ```
 - `upload_speed_color_max`: Upload color scale max in Mbps. Default `1000`.
 - `download_speed_color_max`: Download color scale max in Mbps. Default `100`.
 - `column_layout`: Primary column definition with order, sticky columns, and optional header override:

@@ -14,6 +14,7 @@
 - `tplink_router` / `tplink_deco` (#18): the optional `linkedDevice` column opens the Home Assistant device that another integration registers for a client's MAC. The column stays empty on router and mesh node rows.
 - `tplink_router` / `tplink_deco` (#20): set `resolve_access_point_clients: true` to show the wireless network, band and access point for a wired client with a unique MAC match in Omada. Off by default; an unreported AP name stays blank (`—`).
 - `tplink_router`: set `linked_client_icons_only: true` to hide the name-column icon on clients without a matching device from another integration. Router and mesh node icons are unaffected. The option is off by default.
+- `default_sort` (#24): choose the initial sort column and direction per card in the visual editor or YAML.
 - Virtual lab: the BE230 mock serves the EasyMesh node list in the `tplinkrouterc6u` 5.37 shape (main router, wireless satellite, cabled two-hop satellite, disconnected satellite) and can run next to the `lab` profile on another port; the Omada mock serves the controller status and update info required by core `tplink_omada` on Home Assistant 2026.10+ and accepts form-encoded Open API token refreshes.
 
 ### Fixed

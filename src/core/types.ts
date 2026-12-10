@@ -44,6 +44,7 @@ export interface TplinkRouterCardConfig {
   default_filter_status?: "all" | "online" | "offline" | "" | "__saved__";
   upload_speed_color_max?: number;
   download_speed_color_max?: number;
+  default_sort?: { key: string; direction?: "asc" | "desc" };
   columns?: string[];
   column_layout?: Array<{
     key: string;
