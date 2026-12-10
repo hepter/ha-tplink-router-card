@@ -53,13 +53,13 @@ const makeCard = (show: boolean | undefined) => {
 };
 
 it("shows UPnP/IGD figures only when show_upnp_stats is on", () => {
-  expect(makeCard(undefined)["_getUpnpStats"]("tplink_router", router, undefined)).toEqual({});
-  expect(makeCard(false)["_getUpnpStats"]("tplink_router", router, undefined)).toEqual({});
-  const stats = makeCard(true)["_getUpnpStats"]("tplink_router", router, undefined);
+  expect(makeCard(undefined)["_getUpnpStats"]("tplink_router", router)).toEqual({});
+  expect(makeCard(false)["_getUpnpStats"]("tplink_router", router)).toEqual({});
+  const stats = makeCard(true)["_getUpnpStats"]("tplink_router", router);
   expect(stats.downloadSpeed?.entity_id).toBe("sensor.r_download_speed");
   expect(stats.wanStatus?.state).toBe("on");
 });
 
 it("never adds UPnP/IGD figures to an Omada controller", () => {
-  expect(makeCard(true)["_getUpnpStats"]("omada_open_api", router, undefined)).toEqual({});
+  expect(makeCard(true)["_getUpnpStats"]("omada_open_api", router)).toEqual({});
 });

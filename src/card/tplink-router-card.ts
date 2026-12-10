@@ -1305,10 +1305,9 @@ export class TplinkRouterCard extends LitElement {
   private _getUpnpStats(
     entryDomain: string | undefined,
     routerDevice: DeviceRegistryEntry | undefined,
-    routerIp: string | undefined,
   ): UpnpStats {
     if (this._config?.show_upnp_stats !== true || this._isOmadaDomain(entryDomain)) return {};
-    const device = findUpnpDevice(this._deviceRegistry, routerDevice, routerIp);
+    const device = findUpnpDevice(this._deviceRegistry, routerDevice);
     return collectUpnpStats(this._entityRegistry, this.hass?.states ?? {}, device?.id);
   }
 
@@ -2919,12 +2918,8 @@ export class TplinkRouterCard extends LitElement {
         ? routerStatesForDevice.filter((state) => !state.entity_id.startsWith("device_tracker."))
         : nonTrackerEntryStates;
     const localUrl = this._getLocalUrl(entryTitle, routerDevice, routerStates);
-    const upnpStats = this._getUpnpStats(entryDomain, routerDevice, entryIp ?? undefined);
-    const publicIp =
-      this._getPublicIp(routerStates) ??
-      (upnpStats.externalIp && looksLikeIp(upnpStats.externalIp.state)
-        ? upnpStats.externalIp.state
-        : undefined);
+    const publicIp = this._getPublicIp(routerStates);
+    const upnpStats = this._getUpnpStats(entryDomain, routerDevice);
     const routerStats = this._getRouterStats(routerStates);
     const routerDetails = this._getRouterDetails(routerStates, routerDevice);
     const routerInfoLines = [
