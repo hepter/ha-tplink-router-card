@@ -16,7 +16,8 @@ A Lovelace card for Home Assistant focused on TP-Link client monitoring and quic
 
 **📊 Rich Data Visualization**
 - **Live Client Table:** Real-time mapping directly from router `device_tracker` entities.
-- **Access Point Column:** See which mesh node / access point each client is attached to (`tplink_router` EasyMesh, `tplink_deco`, `omada`, `omada_open_api`), with a badge for clients on the main router.
+- **Access Point Column:** See which mesh node / access point each client is attached to (`tplink_router` EasyMesh, `tplink_deco`, `omada`, `omada_open_api`), with a badge for clients on the main router. `tplink_router` mesh nodes show their backhaul signal as bars.
+- **Clients Behind Access Points:** With `resolve_access_point_clients`, `tplink_router` / `tplink_deco` clients that the router only sees as wired show their SSID, band and access point from a matching Omada tracker.
 - **Smart Formatting:** Human-readable formatting for traffic, link rates, duration, and signal quality.
 - **Colorized Metrics:** Optional color scales for TX/RX and Up/Down speeds for quick visual scanning.
 - **Signal Quality:** `omada_open_api` clients get the controller's signal quality percentage as a coloured bar next to RSSI; Omada rows can also show SSID, the connected AP / switch, vendor, per-device client count, CPU / memory load, uplink and a pending firmware update badge.
@@ -25,7 +26,7 @@ A Lovelace card for Home Assistant focused on TP-Link client monitoring and quic
 **🎛️ Interactive Controls & Actions**
 - **Router Dashboard:** Header featuring local URL, public IP, CPU/MEM summary, and quick actions.
 - **Customizable Actions:** Row-level and header-level actions with flexible rendering modes (`icon`, `name`, `icon_name`).
-- **Grouped Header Actions:** Header actions are grouped (WiFi, Guest WiFi, IoT WiFi, Reboot, Data fetching, Controller, VPN, DHCP server, WAN) and `header_action_groups` decides which groups are shown; groups that can lock you out are off by default.
+- **Grouped Header Actions:** Header actions are grouped (WiFi, Guest WiFi, IoT WiFi, WiFi MLO, Reboot, Data fetching, Controller, VPN, DHCP server, WAN) and `header_action_groups` decides which groups are shown; groups that can lock you out are off by default.
 - **Hold-to-Confirm:** 1-second hold requirement for destructive actions to prevent accidental clicks.
 - **Visual State Feedback:** Explicit state coloring for toggle actions.
 - **Haptic Feedback:** Built-in vibration feedback on supported mobile/webview environments during interactions.
@@ -34,6 +35,7 @@ A Lovelace card for Home Assistant focused on TP-Link client monitoring and quic
 - **Shift + Click Entity Access:** Hold `Shift` and click on metric cells (like speed, traffic, signal) to instantly open the underlying Home Assistant entity's more-info dialog.
 - **Name-Cell Navigation:** Click a device name to open its entity more-info (`tplink_router` / `tplink_deco`) or device page (`omada` / `omada_open_api` / `tplink_omada`).
 - **Inline Shortcuts:** Quick device shortcut icons directly in the Name column.
+- **Linked Devices:** `tplink_router` / `tplink_deco` clients open the Home Assistant device that another integration registers for the same MAC, from the name icon or the optional `linkedDevice` column.
 
 **🎨 Flexible & Responsive Layout**
 - **Powerful `column_layout`:** Define exact column order, custom headers, and per-column `max_width` (`px`, `%`, `vw`, `clamp()`, etc.).
@@ -45,6 +47,7 @@ A Lovelace card for Home Assistant focused on TP-Link client monitoring and quic
 - **Fast Search:** Real-time search across name, IP, hostname, and MAC address.
 - **Regex Support:** Use `/pattern/` syntax in the search box for advanced filtering.
 - **Quick Filters:** Compact dropdowns for Band (2.4G/5G/6G), Connection (WiFi/Wired/IoT/Guest), and Status.
+- **Initial Sort:** `default_sort` (**Initial sort** in the card editor) opens each card sorted by the column and direction you choose.
 - **Multi-Sort:** `Shift + click` on column headers to sort by multiple columns simultaneously.
 - **Smart Sorting:** IP addresses sort numerically (IPv4 by octet, IPv6 after IPv4); empty cells and `0.0.0.0` always sort last.
 
@@ -95,7 +98,7 @@ Detailed matrix: `docs/integration-support.md`
 - `tplink_router`:
   - Full client table mapping from router tracker attributes.
   - EasyMesh: the optional `apName` column shows the node each client is attached to (integration v2.33.0+), clients on the main router get a badge. Add `apName` to `column_layout` to enable it.
-  - Linked device: when another integration declares the MAC of a client (same MAC in the device registry), the device icon next to the name opens that integration's device, and its tooltip names the device and the integration. A client tracker's own device is only the router side of the client (none on Home Assistant 2026.11 with tplink_router before 2.47, one described by the MAC alone from 2.47), so the icon either was missing or opened that router-side device. The router and mesh nodes keep their own device. The optional `linkedDevice` column shows the matching device and its integration on client rows only (`tplink_router` and `tplink_deco`). If a link is missing or outdated after adding or removing an integration, reload the dashboard.
+  - Linked device: when another integration declares the MAC of a client (same MAC in the device registry), the device icon next to the name opens that integration's device, and its tooltip names the device and the integration. The router and mesh nodes keep their own device. The optional `linkedDevice` column shows the matching device and its integration on client rows only (`tplink_router` and `tplink_deco`). If a link is missing or outdated after adding or removing an integration, reload the dashboard.
   - EasyMesh node trackers (integration v2.41.0+): every mesh node, the main router included, is a row. `apName` shows the node it uplinks through (`parent_mac` resolved to the node name, badge when that is the main router); `signal` shows the backhaul level as filled bars out of 3 behind a BE main router and out of 5 behind other routers (the integration reports 1-3 bars on BE, up to 5 on AX, no dBm; a level above 3 always switches to 5), coloured from red at level 1 to green at the full scale; a cabled backhaul shows `Wired`. Optional `deviceType` (`Main Router` / `Satellite`), `deviceModel` and `clients` (connected client count) fill these rows.
   - Header action groups: WiFi and Guest WiFi bands, reboot and data fetching are shown by default; IoT bands, MLO WiFi bands, VPN server/client, the LAN DHCP server switch and the E-WAN connect switch exist but stay hidden until listed in `header_action_groups` (all hold to confirm).
 
