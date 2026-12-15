@@ -928,11 +928,36 @@ export const buildOmadaClientMetrics = (
   entityRegistry: EntityRegistryEntry[],
   entryId: string | undefined,
 ) => {
+  if (!entryId) return new Map<string, OmadaClientMetrics>();
+  return collectOmadaMetrics(allStates, entityRegistry, (entry) => entry.config_entry_id === entryId);
+};
+
+/**
+ * Metrics of one Omada device (a client's RSSI, SNR, TX/RX activity, ...) from the sensors on
+ * that HA device, whichever config entry they belong to. Used when another integration's row
+ * (a router client resolved to an access point) borrows the access point's measurements.
+ */
+export const buildOmadaDeviceMetrics = (
+  allStates: Record<string, HassEntity>,
+  entityRegistry: EntityRegistryEntry[],
+  deviceId: string | undefined,
+): OmadaClientMetrics | undefined => {
+  if (!deviceId) return undefined;
+  return collectOmadaMetrics(allStates, entityRegistry, (entry) => entry.device_id === deviceId).get(
+    deviceId,
+  );
+};
+
+const collectOmadaMetrics = (
+  allStates: Record<string, HassEntity>,
+  entityRegistry: EntityRegistryEntry[],
+  include: (entry: EntityRegistryEntry) => boolean,
+) => {
   const byDevice = new Map<string, OmadaClientMetrics>();
-  if (!entryId || entityRegistry.length === 0) return byDevice;
+  if (entityRegistry.length === 0) return byDevice;
 
   for (const entry of entityRegistry) {
-    if (entry.config_entry_id !== entryId) continue;
+    if (!include(entry)) continue;
     if (!entry.device_id) continue;
     const isSensor = entry.entity_id.startsWith("sensor.");
     const isUpdate = entry.entity_id.startsWith("update.");
