@@ -67,6 +67,31 @@ describe("findUpnpDevice", () => {
     ).toBeUndefined();
   });
 
+  it("reads a Deco's MAC from its tplink_deco identifier when it has no MAC in connections", () => {
+    const deco: DeviceRegistryEntry = {
+      id: "deco",
+      identifiers: [["tplink_deco", "40-AE-30-CD-B2-E0"]],
+      connections: [],
+    };
+    const devices = [
+      deco,
+      upnp("other", "02:00:00:00:00:09", "10.0.0.1"),
+      upnp("igd", "40:ae:30:cd:b2:e0"),
+    ];
+    expect(findUpnpDevice(devices, deco)?.id).toBe("igd");
+    // Still only one match: a second UPnP/IGD device with the same MAC shows nothing.
+    expect(
+      findUpnpDevice([...devices, upnp("igd2", "40ae30cdb2e0", "10.0.0.2")], deco),
+    ).toBeUndefined();
+    // An identifier that is not a MAC is not used.
+    const named: DeviceRegistryEntry = {
+      id: "deco2",
+      identifiers: [["tplink_deco", "living-room"]],
+      connections: [],
+    };
+    expect(findUpnpDevice(devices, named)).toBeUndefined();
+  });
+
   it("ignores devices that are not UPnP/IGD", () => {
     const sameMac: DeviceRegistryEntry = {
       id: "x",
