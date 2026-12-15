@@ -16,6 +16,7 @@
 - `tplink_router` / `tplink_deco`: set `show_upnp_stats: true` to show the router's internet status, download and upload speed and WAN uptime from the UPnP/IGD integration of the same router (matched by MAC only; with no single match nothing is shown). Off by default; it can be switched on in the visual editor.
 - Card editor: `resolve_access_point_clients` can be switched on in the visual editor.
 - `tplink_router`: set `linked_client_icons_only: true` to hide the name-column icon on clients without a matching device from another integration. Router and mesh node icons are unaffected. The option is off by default.
+- `default_sort` (#24): choose the initial sort column and direction per card in the visual editor or YAML.
 - Virtual lab: the BE230 mock serves the EasyMesh node list in the `tplinkrouterc6u` 5.37 shape (main router, wireless satellite, cabled two-hop satellite, disconnected satellite) and can run next to the `lab` profile on another port; the Omada mock serves the controller status and update info required by core `tplink_omada` on Home Assistant 2026.10+ and accepts form-encoded Open API token refreshes.
 
 ### Fixed
