@@ -26,7 +26,12 @@ import {
   type ActionDeviceOption,
 } from "../utils/action-device-options";
 import { formatSpeed } from "../utils/format";
-import { buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
+import {
+  buildOmadaDeviceMetrics,
+  buildOmadaRows,
+  isLikelyOmadaTrackerByAttrs,
+  mapOmadaStateToRow,
+} from "../adapters/omada";
 import {
   applyMeshParentNames,
   applyMeshSignalScale,
@@ -1654,9 +1659,24 @@ export class TplinkRouterCard extends LitElement {
         const platformByEntity = new Map(
           this._entityRegistry.map((item) => [item.entity_id, item.platform] as const),
         );
-        rows = resolveAccessPointClients(rows, this.hass.states, {
+        const deviceByEntity = new Map(
+          this._entityRegistry.map((item) => [item.entity_id, item.device_id ?? undefined] as const),
+        );
+        const states = this.hass.states;
+        const registry = this._entityRegistry;
+        const speedUnit = this._config?.speed_unit ?? "MBps";
+        rows = resolveAccessPointClients(rows, states, {
           platformOf: (entityId) => platformByEntity.get(entityId),
           isClientRow: (row) => clientEntityIds.has(row.entity_id),
+          // The access point measures the radio link; its client sensors (RSSI, TX/RX activity)
+          // live on the client's HA device.
+          accessPointRowOf: (source) =>
+            mapOmadaStateToRow(
+              source,
+              speedUnit,
+              buildOmadaDeviceMetrics(states, registry, deviceByEntity.get(source.entity_id)),
+              { connectedToFromViaDevice: platformByEntity.get(source.entity_id) === "omada_open_api" },
+            ),
         });
       }
     }
