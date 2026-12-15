@@ -38,15 +38,32 @@ const macsOf = (device: DeviceRegistryEntry | undefined) =>
   );
 
 /**
+ * The MACs of the selected router. A Deco with no MAC in `connections` keeps its MAC in its
+ * `tplink_deco` device identifier, so that one is read instead (only when it is a valid MAC).
+ */
+const routerMacsOf = (device: DeviceRegistryEntry | undefined) => {
+  const macs = macsOf(device);
+  if (macs.size > 0) return macs;
+  for (const [domain, value] of device?.identifiers ?? []) {
+    if (domain !== "tplink_deco") continue;
+    const raw = String(value);
+    if (!/^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i.test(raw)) continue;
+    macs.add(macKey(raw));
+  }
+  return macs;
+};
+
+/**
  * The UPnP/IGD device of the selected router: the one enabled `upnp` device with the router
- * device's MAC. Undefined when there is none, when the router device has no MAC, or when more than
- * one device matches: there is no address fallback, so the card never shows another router's figures.
+ * device's MAC (from `connections`, or a Deco's `tplink_deco` identifier). Undefined when there is
+ * none, when the router device has no MAC, or when more than one device matches: there is no address
+ * fallback, so the card never shows another router's figures.
  */
 export const findUpnpDevice = (
   devices: readonly DeviceRegistryEntry[],
   routerDevice: DeviceRegistryEntry | undefined,
 ): DeviceRegistryEntry | undefined => {
-  const routerMacs = macsOf(routerDevice);
+  const routerMacs = routerMacsOf(routerDevice);
   if (routerMacs.size === 0) return undefined;
   const byMac = devices.filter(
     (device) =>
