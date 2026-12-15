@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `resolve_access_point_clients` (#20): a client resolved to an Omada access point showed `—` for Signal, TX and RX, because only the network, band and AP name were taken from the access point. The access point's measurements (RSSI, SNR, signal quality, TX/RX link rate, Down/Up activity) now fill the row, from the tracker's attributes and the client sensors on the same device; anything the access point does not report keeps the router's value.
+
 ## 0.7.0
 
 ### Added
