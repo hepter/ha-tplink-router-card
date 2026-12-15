@@ -142,6 +142,7 @@
   "editor": {
     "title": "Kart Başlığı",
     "router": "TP-Link Girişi",
+    "defaultSort": "Başlangıç sıralaması",
     "routerPlaceholder": "Router seçin",
     "routerHelp": "tplink_router, tplink_deco veya Omada config entry seçin.",
     "speedUnit": "Hız Birimi (Up/Down)",
@@ -170,10 +171,16 @@
     "hideFilterSectionHelp": "Filtre satırını tamamen gizler.",
     "linkedClientIconsOnlyHelp": "Başka bir entegrasyon istemciyi tanımıyorsa ikonu gizler. Router ve mesh düğümlerinin ikonları değişmez.",
     "defaultFilterBand": "Varsayılan Bant Filtresi",
+    "defaultSortDescending": "Azalan",
+    "defaultSortAscending": "Artan",
+    "defaultSortNone": "Başlangıç sıralaması yok",
+    "defaultSortColumn": "Sütun",
     "defaultFilterConnection": "Varsayılan Bağlantı Filtresi",
+    "defaultSortDirection": "Yön",
     "defaultFilterStatus": "Varsayılan Durum Filtresi",
     "defaultFilterUnset": "Kayıtlı filtreyi kullan",
     "defaultFilterHelp": "Ayarlandığında sayfa her açılışta kayıtlı filtre yerine bu varsayılan filtreleri uygular.",
+    "defaultSortHelp": "Kartta gösterilen bir sütun seçin. Kartı yeniden açana kadar sütun başlıklarına tıklayarak sıralamayı değiştirebilirsiniz.",
     "uploadSpeedColorMax": "Yükleme Max (Mbps)",
     "downloadSpeedColorMax": "İndirme Max (Mbps)",
     "speedColorHelp": "Yükleme/indirme renklendirme için opsiyonel max ölçek (Mbps).",
@@ -188,7 +195,9 @@
     "columnLayoutMaxWidthHelp": "Sütun max-width CSS değeri. Sadece sayı girilirse px kabul edilir (ör. 100 => 100px).",
     "columnFixedNone": "Yok",
     "columnFixedStart": "Başlangıç",
-    "columnFixedEnd": "Bitiş"
+    "columnFixedEnd": "Bitiş",
+    "resolveAccessPointClients": "Erişim noktası istemcilerini ağlarıyla göster (tplink_router, tplink_deco)",
+    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir."
   },
   "errors": {
     "lists": "Veri listeleri alınamadı. Yönetici yetkisi gerekebilir."
