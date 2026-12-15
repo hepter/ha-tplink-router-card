@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { HassEntity } from "../core/types";
+import type { EntityRegistryEntry, HassEntity } from "../core/types";
 import { mapTrackerStateToRow, type MappedTrackerRow } from "../adapters/tplink";
+import { buildOmadaDeviceMetrics, mapOmadaStateToRow } from "../adapters/omada";
 import { resolveAccessPointClients, type ResolveAccessPointOptions } from "./access-point-clients";
 
 const state = (entity_id: string, attributes: Record<string, unknown>, value = "home"): HassEntity =>
@@ -87,6 +88,57 @@ describe("resolveAccessPointClients", () => {
     expect(rows[0]).toBe(offlineRow);
     expect(rows[1]).toBe(wifi);
     expect(rows[2]).toBe(wired);
+  });
+
+  it("takes signal and TX/RX from the access point, which measures the radio link the router cannot see", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", tx_rate: null, rx_rate: null });
+    const measured = state(omadaClient.entity_id, {
+      ...omadaClient.attributes, rssi_dbm: -70, snr_db: 25, tx_rate: 144_000, rx_rate: 72_000,
+    });
+    const [resolved] = resolveAccessPointClients([row], { [measured.entity_id]: measured }, {
+      ...options(),
+      accessPointRowOf: (source) => mapOmadaStateToRow(source, "Mbps"),
+    });
+    expect(resolved.signalValue).toBe(-70);
+    expect(resolved.signal).toBe("-70 dBm");
+    expect(resolved.txRateValue).not.toBeNull();
+    expect(resolved.rxRateValue).not.toBeNull();
+    expect(resolved.txRate).not.toBe("—");
+    expect(resolved.connection).toBe("Home IoT");
+  });
+
+  it("keeps the router's values for anything the access point did not measure", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", up_speed: 1000, down_speed: 2000 });
+    const [resolved] = resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, {
+      ...options(),
+      accessPointRowOf: (source) => mapOmadaStateToRow(source, "Mbps"),
+    });
+    expect(resolved.upSpeedValue).toBe(row.upSpeedValue);
+    expect(resolved.downSpeedValue).toBe(row.downSpeedValue);
+    expect(resolved.signalValue).toBeNull();
+  });
+
+  it("reads the access point's RSSI and TX/RX activity from the client's sensors on the same device", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
+    const sensor = (entity_id: string, value: string, unit: string, name: string) =>
+      ({ entity_id, state: value, attributes: { unit_of_measurement: unit, friendly_name: name } }) as HassEntity;
+    const states: Record<string, HassEntity> = {
+      [omadaClient.entity_id]: omadaClient,
+      "sensor.phone_rssi": sensor("sensor.phone_rssi", "-70", "dBm", "Phone RSSI"),
+      "sensor.phone_tx_activity": sensor("sensor.phone_tx_activity", "0.01", "MB/s", "Phone TX activity"),
+      "sensor.phone_rx_activity": sensor("sensor.phone_rx_activity", "0.02", "MB/s", "Phone RX activity"),
+    };
+    const registry = Object.keys(states).map(
+      (entity_id) => ({ entity_id, device_id: "phone", config_entry_id: "omada" }) as EntityRegistryEntry,
+    );
+    const [resolved] = resolveAccessPointClients([row], states, {
+      ...options(),
+      accessPointRowOf: (source) =>
+        mapOmadaStateToRow(source, "Mbps", buildOmadaDeviceMetrics(states, registry, "phone")),
+    });
+    expect(resolved.signal).toBe("-70 dBm");
+    expect(resolved.upSpeedValue).not.toBeNull();
+    expect(resolved.downSpeedValue).not.toBeNull();
   });
 
   it("does nothing without access point trackers", () => {

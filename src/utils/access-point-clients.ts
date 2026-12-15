@@ -22,7 +22,53 @@ export interface ResolveAccessPointOptions {
   platformOf: (entityId: string) => string | undefined;
   /** Whether a router row is a client (not the router, a mesh node or a Deco unit). */
   isClientRow: (row: MappedTrackerRow) => boolean;
+  /**
+   * The access point's own row for the matched tracker (its sensors included), when the caller can
+   * build it. Its measured radio values replace the router's, which only sees the access point's
+   * cable: Down/Up, TX/RX link rate, signal, SNR and signal quality.
+   */
+  accessPointRowOf?: (source: HassEntity) => MappedTrackerRow | undefined;
 }
+
+/**
+ * The radio measurements an access point reports for its client. Only fields the access point
+ * actually measured (non-null value) are taken; anything it lacks keeps the router's value.
+ */
+const wirelessMeasurements = (apRow: MappedTrackerRow | undefined): Partial<MappedTrackerRow> => {
+  if (!apRow) return {};
+  const out: Partial<MappedTrackerRow> = {};
+  if (apRow.downSpeedValue !== null) {
+    out.downSpeed = apRow.downSpeed;
+    out.downSpeedValue = apRow.downSpeedValue;
+  }
+  if (apRow.upSpeedValue !== null) {
+    out.upSpeed = apRow.upSpeed;
+    out.upSpeedValue = apRow.upSpeedValue;
+  }
+  if (apRow.txRateValue !== null) {
+    out.txRate = apRow.txRate;
+    out.txRateValue = apRow.txRateValue;
+  }
+  if (apRow.rxRateValue !== null) {
+    out.rxRate = apRow.rxRate;
+    out.rxRateValue = apRow.rxRateValue;
+  }
+  if (apRow.signalValue !== null) {
+    out.signal = apRow.signal;
+    out.signalValue = apRow.signalValue;
+    out.signalColor = apRow.signalColor;
+  }
+  if (apRow.snrValue !== null) {
+    out.snr = apRow.snr;
+    out.snrValue = apRow.snrValue;
+  }
+  if (apRow.signalStrengthValue !== null) {
+    out.signalStrength = apRow.signalStrength;
+    out.signalStrengthValue = apRow.signalStrengthValue;
+    out.signalStrengthColor = apRow.signalStrengthColor;
+  }
+  return out;
+};
 
 const isWirelessAccessPointTracker = (
   state: HassEntity,
@@ -76,6 +122,7 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
     const apName = plainApName(attrs.connected_ap ?? attrs.ap_name);
     return {
       ...row,
+      ...wirelessMeasurements(options.accessPointRowOf?.(source)),
       connection: ssid || "Wi-Fi",
       connectionType: network === "unknown" || network === "wired" ? "wifi" : network,
       band: bandType === "unknown" ? row.band : BAND_LABELS[bandType],
