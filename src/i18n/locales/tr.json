@@ -197,7 +197,7 @@
     "columnFixedStart": "Başlangıç",
     "columnFixedEnd": "Bitiş",
     "resolveAccessPointClients": "Erişim noktası istemcilerini ağlarıyla göster (tplink_router, tplink_deco)",
-    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile tam olarak bir erişim noktası entegrasyonunun (Omada) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir."
+    "resolveAccessPointClientsHelp": "Router'ın Kablolu gördüğü ve aynı MAC ile başka tam olarak bir Wi-Fi izleyicisinin (Omada, Deco, mesh, ikinci bir router, …) kablosuz bildirdiği istemci, o ağı, bandı ve erişim noktasını gösterir."
   },
   "errors": {
     "lists": "Veri listeleri alınamadı. Yönetici yetkisi gerekebilir."

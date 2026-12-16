@@ -1651,11 +1651,7 @@ export class TplinkRouterCard extends LitElement {
         ),
       );
       if (resolveAP) {
-        const platformByEntity = new Map(
-          this._entityRegistry.map((item) => [item.entity_id, item.platform] as const),
-        );
         rows = resolveAccessPointClients(rows, this.hass.states, {
-          platformOf: (entityId) => platformByEntity.get(entityId),
           isClientRow: (row) => clientEntityIds.has(row.entity_id),
         });
       }
