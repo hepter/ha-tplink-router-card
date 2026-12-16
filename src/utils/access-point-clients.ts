@@ -1,6 +1,8 @@
 import type { HassEntity } from "../core/types";
+import { mapOmadaStateToRow } from "../adapters/omada";
 import {
   isTrackerStateOnline,
+  mapTrackerStateToRow,
   normalizeConnection,
   normalizeMac,
   plainApName,
@@ -26,6 +28,25 @@ const AP_KEYS = [
 const BAND_KEYS = ["band", "radio", "wifi_band", "frequency", "channel_band"];
 const LINK_KEYS = ["connection_type", "connection", "connectionType", "wire_type", "link_type", "type"];
 const INTERFACE_KEYS = ["interface", "network", "wlan_type"];
+
+// Row fields the router cannot know for a client behind an access point: the client's radio link
+// and what the access point reports about it. Each group (display text, value, colour) is copied
+// as a whole, and only into a field the router row has no value for.
+const ACCESS_POINT_FIELD_GROUPS = [
+  ["signal", "signalValue", "signalColor"],
+  ["snr", "snrValue"],
+  ["signalStrength", "signalStrengthValue", "signalStrengthColor"],
+  ["txRate", "txRateValue"],
+  ["rxRate", "rxRateValue"],
+  ["channel", "channelValue"],
+  ["wifiMode", "wifiModeValue"],
+  ["powerSave", "powerSaveValue"],
+  ["lastSeen", "lastSeenValue"],
+  ["vendor"],
+] as const satisfies readonly (readonly (keyof MappedTrackerRow)[])[];
+
+const isEmptyCell = (value: unknown) =>
+  value === null || value === undefined || value === "" || value === "—";
 
 const WIRED_TEXT = /^(wire|wired|lan|ethernet|cable|cabled)$|wired|ethernet/;
 const WIRELESS_TEXT = /wireless|wi-?fi|wlan|band(2|5|6)/;
@@ -71,6 +92,25 @@ interface AccessPointSource {
   bandType: BandType;
   interfaceName: string | null;
 }
+
+interface ResolvedSource extends AccessPointSource {
+  state: HassEntity;
+}
+
+/**
+ * Everything else the source tracker reports about the client, read with both attribute readers
+ * the card has (router / Deco names and Omada names), so no integration-specific code is needed.
+ */
+const sourceFields = (state: HassEntity): Partial<MappedTrackerRow> => {
+  const readers = [mapOmadaStateToRow(state, "Mbps"), mapTrackerStateToRow(state, "Mbps", "auto")];
+  const fields: Record<string, unknown> = {};
+  for (const group of ACCESS_POINT_FIELD_GROUPS) {
+    const reader = readers.find((row) => !isEmptyCell(row[group[0]]));
+    if (!reader) continue;
+    for (const key of group) fields[key] = reader[key];
+  }
+  return fields as Partial<MappedTrackerRow>;
+};
 
 /**
  * A tracker of any integration that reports one client connected over Wi-Fi: online, a MAC, a
@@ -122,7 +162,7 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
   options: ResolveAccessPointOptions,
 ): T[] => {
   const ownTrackers = new Set(rows.map((row) => row.entity_id));
-  const byMac = new Map<string, AccessPointSource | null>();
+  const byMac = new Map<string, ResolvedSource | null>();
   for (const state of Object.values(states)) {
     if (ownTrackers.has(state.entity_id)) continue;
     const source = readAccessPointSource(state);
@@ -130,7 +170,7 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
     const mac = normalizeMac(firstText(state.attributes as Record<string, unknown>, MAC_KEYS) ?? "");
     if (mac.length !== 12) continue;
     // Two sources with the same MAC: ambiguous, so the MAC is not used.
-    byMac.set(mac, byMac.has(mac) ? null : source);
+    byMac.set(mac, byMac.has(mac) ? null : { ...source, state });
   }
   if (byMac.size === 0) return rows;
 
@@ -141,8 +181,17 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
     if (!source) return row;
     const network = normalizeConnection(source.ssid ?? source.interfaceName);
     const { bandType } = source;
+    // Only fields the router row is missing; a value the router reports is kept.
+    const fill: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(sourceFields(source.state))) {
+      const group = ACCESS_POINT_FIELD_GROUPS.find((keys) => (keys as readonly string[]).includes(key));
+      if (group && isEmptyCell(row[group[0]])) fill[key] = value;
+    }
     return {
       ...row,
+      ...fill,
+      ssid: source.ssid ?? row.ssid,
+      connectedTo: isEmptyCell(row.connectedTo) ? (source.apName ?? row.connectedTo) : row.connectedTo,
       connection: source.ssid || "Wi-Fi",
       connectionType: network === "unknown" || network === "wired" ? "wifi" : network,
       band: bandType === "unknown" ? row.band : BAND_LABELS[bandType],
