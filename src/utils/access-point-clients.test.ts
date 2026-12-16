@@ -83,6 +83,72 @@ describe("resolveAccessPointClients", () => {
     });
   });
 
+  it("fills every column the source reports into the matching field", () => {
+    const omada = state("device_tracker.laptop", {
+      source_type: "router",
+      mac: "02:00:00:00:00:01",
+      ssid: "Home",
+      connected_ap: "EAP670",
+      connection_type: "wireless",
+      band: "5 GHz",
+      channel: 149,
+      rssi: -61,
+      snr: 34,
+      signal_strength_percent: 82,
+      wifi_mode: "11ax",
+      power_save: "off",
+      tx_rate: 1201,
+      rx_rate: 864,
+      vendor: "Intel",
+    });
+    const resolved = resolveOne(wiredRow(), omada);
+    expect(resolved).toMatchObject({
+      ssid: "Home",
+      connectedTo: "EAP670",
+      channel: "149",
+      channelValue: 149,
+      signalValue: -61,
+      signal: "-61 dBm",
+      snrValue: 34,
+      snr: "34 dB",
+      signalStrengthValue: 82,
+      wifiModeValue: 6,
+      powerSaveValue: 0,
+      powerSave: "Off",
+      vendor: "Intel",
+    });
+    expect(resolved.txRateValue).toBeGreaterThan(0);
+    expect(resolved.rxRateValue).toBeGreaterThan(0);
+    expect(resolved.signalColor).not.toBe(wiredRow().signalColor);
+  });
+
+  it("reads the same fields from router / Deco attribute names", () => {
+    const deco = state("device_tracker.deco_laptop", {
+      mac: "02:00:00:00:00:01",
+      connection_type: "band5",
+      deco_device: "Office",
+      signal: -55,
+      tx_rate: 866000,
+      rx_rate: 650000,
+    });
+    const resolved = resolveOne(wiredRow(), deco);
+    expect(resolved).toMatchObject({ connectedTo: "Office", signalValue: -55, apName: "Office" });
+    expect(resolved.txRateValue).toBeGreaterThan(0);
+  });
+
+  it("keeps a value the router row already has", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", signal: -40, tx_rate: 1000 });
+    const omada = state("device_tracker.laptop", { ...omadaClient.attributes, rssi: -70, tx_rate: 300 });
+    const resolved = resolveOne(row, omada);
+    expect(resolved.signalValue).toBe(-40);
+    expect(resolved.txRateValue).toBe(row.txRateValue);
+  });
+
+  it("leaves a field empty when the source does not report it", () => {
+    const resolved = resolveOne(wiredRow(), omadaClient);
+    expect(resolved).toMatchObject({ snr: "—", snrValue: null, wifiMode: "—", powerSave: "—", channel: "—" });
+  });
+
   it("clears the router name and main badge when the matching source does not name its AP", () => {
     const phone = state(omadaClient.entity_id, { mac: "02:00:00:00:00:01", ssid: "Home", band: "5 GHz" });
     expect(resolveOne(wiredRow(), phone)).toMatchObject({
