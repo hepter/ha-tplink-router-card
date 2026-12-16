@@ -26,7 +26,7 @@ import {
   type ActionDeviceOption,
 } from "../utils/action-device-options";
 import { formatSpeed } from "../utils/format";
-import { buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
+import { buildOmadaClientMetrics, buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
 import {
   applyMeshParentNames,
   applyMeshSignalScale,
@@ -50,7 +50,7 @@ import {
   routerHardwareDevices,
 } from "../utils/linked-device";
 import type { LinkedDevice } from "../utils/linked-device";
-import { resolveAccessPointClients } from "../utils/access-point-clients";
+import { ACCESS_POINT_PLATFORMS, resolveAccessPointClients } from "../utils/access-point-clients";
 import type {
   ConfigEntry,
   DeviceRegistryEntry,
@@ -1654,9 +1654,11 @@ export class TplinkRouterCard extends LitElement {
         const platformByEntity = new Map(
           this._entityRegistry.map((item) => [item.entity_id, item.platform] as const),
         );
+        const metricsOf = this._getAccessPointMetricsLookup(this.hass.states);
         rows = resolveAccessPointClients(rows, this.hass.states, {
           platformOf: (entityId) => platformByEntity.get(entityId),
           isClientRow: (row) => clientEntityIds.has(row.entity_id),
+          metricsOf,
         });
       }
     }
@@ -1669,6 +1671,41 @@ export class TplinkRouterCard extends LitElement {
       return cachedRows;
     }
     return rows;
+  }
+
+  // Radio metrics (RSSI / SNR / signal %) of access point clients, read from the sensors of each
+  // client's device in its access point integration entry. Sensor values change on every
+  // update, so only the registry lookups are cached.
+  private _apMetricsIndex?: {
+    entities: EntityRegistryEntry[];
+    trackerToEntry: Map<string, { entryId: string; deviceId: string }>;
+    entryIds: string[];
+  };
+
+  private _getAccessPointMetricsLookup(states: Record<string, HassEntity>) {
+    let index = this._apMetricsIndex;
+    if (!index || index.entities !== this._entityRegistry) {
+      const trackerToEntry = new Map<string, { entryId: string; deviceId: string }>();
+      const entryIds = new Set<string>();
+      for (const item of this._entityRegistry) {
+        if (!item.entity_id.startsWith("device_tracker.")) continue;
+        if (!item.platform || !ACCESS_POINT_PLATFORMS.has(item.platform)) continue;
+        if (!item.config_entry_id || !item.device_id) continue;
+        trackerToEntry.set(item.entity_id, { entryId: item.config_entry_id, deviceId: item.device_id });
+        entryIds.add(item.config_entry_id);
+      }
+      index = { entities: this._entityRegistry, trackerToEntry, entryIds: [...entryIds] };
+      this._apMetricsIndex = index;
+    }
+    if (index.entryIds.length === 0) return undefined;
+    const byEntry = new Map(
+      index.entryIds.map((id) => [id, buildOmadaClientMetrics(states, this._entityRegistry, id)] as const),
+    );
+    const { trackerToEntry } = index;
+    return (trackerEntityId: string) => {
+      const link = trackerToEntry.get(trackerEntityId);
+      return link ? byEntry.get(link.entryId)?.get(link.deviceId) : undefined;
+    };
   }
 
   // The device of another integration that declares the MAC of a router client; rebuilt only
@@ -2708,7 +2745,9 @@ export class TplinkRouterCard extends LitElement {
       : [];
     const allowedColumns = new Set<string>([
       "name",
-      ...getAllowedColumnsForDomain(entryDomain),
+      ...getAllowedColumnsForDomain(entryDomain, {
+        resolveAccessPointClients: this._config?.resolve_access_point_clients === true,
+      }),
       ...configuredColumns,
       ...configuredLayoutKeys,
     ]);

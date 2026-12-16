@@ -93,4 +93,34 @@ describe("resolveAccessPointClients", () => {
     const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
     expect(resolveAccessPointClients([row], {}, options())[0]).toBe(row);
   });
+
+  it("takes RSSI, SNR and signal % of the access point client when the router has none", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
+    expect(row.signalValue).toBeNull();
+    const [resolved] = resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, {
+      ...options(),
+      metricsOf: (id) => (id === omadaClient.entity_id ? { rssi: -48, snr: 47, signalPercent: 100 } : undefined),
+    });
+    expect(resolved).toMatchObject({
+      signal: "-48 dBm", signalValue: -48, snr: "47 dB", snrValue: 47,
+      signalStrength: "100%", signalStrengthValue: 100,
+    });
+    expect(resolved.signalColor).toBe("var(--signal-excellent)");
+  });
+
+  it("prefers radio attributes on the access point tracker over sensor metrics", () => {
+    const phone = state(omadaClient.entity_id, { ...omadaClient.attributes, rssi: -71, snr: 22 });
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
+    const [resolved] = resolveAccessPointClients([row], { [phone.entity_id]: phone }, {
+      ...options(),
+      metricsOf: () => ({ rssi: -40, snr: 50, signalPercent: 90 }),
+    });
+    expect(resolved).toMatchObject({ signalValue: -71, snrValue: 22, signalStrengthValue: 90 });
+  });
+
+  it("leaves the radio columns empty when the access point has no metrics", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
+    const [resolved] = resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, options());
+    expect(resolved).toMatchObject({ signal: "—", signalValue: null, snr: "—", snrValue: null, signalStrength: "—" });
+  });
 });

@@ -5,6 +5,7 @@ import {
   OMADA_DOMAINS,
   OPT_IN_COLUMN_KEYS,
   getAllowedColumnsForDomain,
+  getOptInColumnsForDomain,
   isOmadaIntegrationDomain,
 } from "./integration-profile";
 
@@ -152,5 +153,23 @@ describe("omada_open_api column profile", () => {
     for (const domain of OMADA_DOMAINS) expect(isOmadaIntegrationDomain(domain)).toBe(true);
     expect(isOmadaIntegrationDomain("tplink_router")).toBe(false);
     expect(isOmadaIntegrationDomain(undefined)).toBe(false);
+  });
+});
+
+describe("access point radio columns on router entries", () => {
+  it("offers signalStrength and snr for tplink_router only with resolve_access_point_clients", () => {
+    expect(getAllowedColumnsForDomain("tplink_router")).not.toContain("snr");
+    const resolved = getAllowedColumnsForDomain("tplink_router", { resolveAccessPointClients: true });
+    expect(resolved).toContain("snr");
+    expect(resolved).toContain("signalStrength");
+    expect(getOptInColumnsForDomain("tplink_router").has("snr")).toBe(true);
+    expect(getOptInColumnsForDomain("tplink_router").has("signalStrength")).toBe(true);
+    expect(getOptInColumnsForDomain("omada_open_api").has("signalStrength")).toBe(false);
+    expect(getOptInColumnsForDomain("omada_open_api").has("snr")).toBe(false);
+  });
+
+  it("does not change omada entries", () => {
+    expect(getAllowedColumnsForDomain("omada_open_api", { resolveAccessPointClients: true }))
+      .toEqual(getAllowedColumnsForDomain("omada_open_api"));
   });
 });
