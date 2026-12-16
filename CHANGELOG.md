@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `resolve_access_point_clients` no longer depends on a list of access point integrations. A wired client row takes its network, band and access point from any other online `device_tracker` that reports the same MAC as a Wi-Fi client: an SSID, a band (`5 GHz`, `band5`, `5180` MHz, …) or a wireless link type, and nothing that says it is wired. Deco clients, mesh systems, a second router in access point mode and other integrations now work next to Omada. The card's own trackers, mesh nodes, Deco units and GPS / Bluetooth trackers are never a source, and a MAC reported by more than one source is still skipped.
+
 ## 0.7.0
 
 ### Added
