@@ -38,6 +38,18 @@ it("keeps each card's AP view while the registry is loading for the same entry",
   expect(on["_getEntityRows"]()[0].connectionType).toBe("wifi");
 });
 
+it("resolves a client whose device the router's per-client Wi-Fi sensors created", () => {
+  const card = makeCard("sensors", true);
+  card["_entityRegistry"] = [
+    { entity_id: router, platform: "tplink_router", config_entry_id: "sensors", device_id: "phone" },
+    { entity_id: ap, platform: "omada_open_api", config_entry_id: "omada" },
+  ];
+  card["_deviceRegistry"] = [
+    { id: "phone", identifiers: [["tplink_router", mac]], connections: [["mac", mac]] },
+  ];
+  expect(card["_getEntityRows"]()[0].connectionType).toBe("wifi");
+});
+
 it("returns to the router view when the option is removed from YAML", () => {
   const card = makeCard("yaml", true);
   expect(card["_getEntityRows"]()[0].connectionType).toBe("wifi");
