@@ -30,11 +30,6 @@ export interface ResolveAccessPointOptions {
    * publishes RSSI / SNR / signal strength as sensors, not as tracker attributes).
    */
   metricsOf?: (trackerEntityId: string) => AccessPointClientMetrics | undefined;
-  /**
-   * Connection label of the router's own main network (`host` on tplink_router), so a client of
-   * the access point's main SSID reads the same as one on the router; defaults to `wifi`.
-   */
-  mainNetworkLabel?: string;
 }
 
 export interface AccessPointClientMetrics {
@@ -98,7 +93,6 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
     const attrs = source.attributes as Record<string, unknown>;
     const ssid = String(attrs.ssid ?? "").trim();
     const network = normalizeConnection(ssid);
-    const connectionType = network === "unknown" || network === "wired" ? "wifi" : network;
     // Access points report "5 GHz"; the router helper expects "5G", so drop the spaces first.
     const bandType = normalizeBand(String(attrs.band ?? attrs.radio ?? "").replace(/\s+/g, ""));
     const apName = plainApName(attrs.connected_ap ?? attrs.ap_name);
@@ -126,11 +120,8 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
       signalStrength: percent !== null ? `${percent}%` : row.signalStrength,
       signalStrengthValue: percent,
       signalStrengthColor: signalPercentColor(percent),
-      // Same network labels as the router's own clients (Host / IoT / Guest); the SSID itself
-      // goes to the ssid column.
-      connection: connectionType === "wifi" ? (options.mainNetworkLabel ?? "wifi") : connectionType,
-      connectionType,
-      ssid: ssid || row.ssid,
+      connection: ssid || "Wi-Fi",
+      connectionType: network === "unknown" || network === "wired" ? "wifi" : network,
       band: bandType === "unknown" ? row.band : BAND_LABELS[bandType],
       bandType: bandType === "unknown" ? row.bandType : bandType,
       apName: apName ?? "—",
@@ -140,23 +131,3 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
   });
 };
 
-/**
- * With `resolve_access_point_clients`, the Access Point column tells the access point clients
- * apart from the router's own clients. Without satellite nodes a client can only be on the router,
- * which may not name itself in the client's tracker, so its online wireless clients get the
- * router's name (main node badge). Nothing changes when the entry has a satellite node (the
- * integration names the node) or when the router name is unknown.
- */
-export const nameRouterWirelessClients = <T extends MappedTrackerRow>(
-  rows: T[],
-  routerName: string | null,
-  isClientRow: (row: MappedTrackerRow) => boolean,
-): T[] => {
-  if (!routerName || rows.some((row) => row.meshRole === "satellite")) return rows;
-  return rows.map((row) => {
-    if (row.meshRole || !row.isOnline) return row;
-    if (row.connectionType === "wired" || row.connectionType === "unknown") return row;
-    if (row.apNameValue || !isClientRow(row)) return row;
-    return { ...row, apName: routerName, apNameValue: routerName, apIsMainNode: true };
-  });
-};
