@@ -112,16 +112,26 @@ export const resolveDeviceIconTarget = (
   return row.meshRole || ownDeviceIsRouterHardware ? (own ?? linked) : (linked ?? own);
 };
 
+// A MAC in Home Assistant's format_mac form ("8c:98:6b:c8:15:54").
+const FORMAT_MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
+
 // Devices that carry an identifier of one of the given integrations: the router and its mesh
-// nodes. Client devices registered from a tracker carry the MAC connection only.
+// nodes. Client devices registered from a tracker carry the MAC connection only. tplink_router's
+// per-client Wi-Fi sensors (disabled by default) register the client's device with a
+// tplink_router identifier too, but in format_mac form and without a model or manufacturer,
+// while the router and its mesh nodes keep the library's hyphen form ("40-AE-30-CD-B2-E0"):
+// such a client device is not router hardware.
 export const routerHardwareDevices = (
   devices: readonly DeviceRegistryEntry[],
   routerDomains: ReadonlySet<string>,
 ): Set<string> =>
   new Set(
     devices
-      .filter((device) =>
-        (device.identifiers ?? []).some(([domain]) => routerDomains.has(String(domain))),
-      )
+      .filter((device) => {
+        const ids = (device.identifiers ?? []).filter(([domain]) => routerDomains.has(String(domain)));
+        if (ids.length === 0) return false;
+        if (device.model || device.manufacturer) return true;
+        return !ids.every(([, value]) => FORMAT_MAC.test(String(value)));
+      })
       .map((device) => device.id),
   );
