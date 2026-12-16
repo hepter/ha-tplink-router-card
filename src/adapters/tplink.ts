@@ -549,6 +549,10 @@ export const mapTrackerStateToRow = (
       ? (trafficDown ?? 0) + (trafficUp ?? 0)
       : toNumber(attrs.traffic_usage ?? attrs.total_traffic ?? attrs.traffic_total);
   const signalValue = resolveFirstNumber(attrs, SIGNAL_FIELD_ALIASES);
+  // tplink_router publishes `channel` on Wi-Fi clients of the main router: the channel
+  // of the router radio for the client's band. It is absent when the band is on Auto.
+  const channelRaw = toNumber(attrs.channel);
+  const channelValue = channelRaw !== null && channelRaw > 0 ? channelRaw : null;
   const deviceType = meshNode
     ? MESH_ROLE_LABELS[meshNode.role]
     : mapDeviceType(attrs.device_type ?? attrs.type, attrs.master);
@@ -608,8 +612,8 @@ export const mapTrackerStateToRow = (
     snrValue: null,
     powerSave: "—",
     powerSaveValue: null,
-    channel: "—",
-    channelValue: null,
+    channel: channelValue !== null ? String(channelValue) : "—",
+    channelValue,
     wifiMode: "—",
     wifiModeValue: null,
     lastSeen: "—",
