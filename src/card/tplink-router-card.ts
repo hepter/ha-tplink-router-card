@@ -50,11 +50,7 @@ import {
   routerHardwareDevices,
 } from "../utils/linked-device";
 import type { LinkedDevice } from "../utils/linked-device";
-import {
-  ACCESS_POINT_PLATFORMS,
-  nameRouterWirelessClients,
-  resolveAccessPointClients,
-} from "../utils/access-point-clients";
+import { ACCESS_POINT_PLATFORMS, resolveAccessPointClients } from "../utils/access-point-clients";
 import type {
   ConfigEntry,
   DeviceRegistryEntry,
@@ -1620,7 +1616,6 @@ export class TplinkRouterCard extends LitElement {
 
       const linkedDevices = this._getLinkedDeviceIndex(entryId);
       const clientEntityIds = new Set<string>();
-      let routerName: string | null = null;
       const routerHardware = entryDomain === "tplink_router"
         ? routerHardwareDevices(this._deviceRegistry, SUPPORTED_ENTRY_DOMAINS)
         : undefined;
@@ -1639,11 +1634,6 @@ export class TplinkRouterCard extends LitElement {
               String(state.attributes.device_type ?? state.attributes.type ?? "").toLowerCase() === "deco";
             const isClient = !row.meshRole && !ownHardware && !isDecoNode;
             if (isClient) clientEntityIds.add(state.entity_id);
-            // The main router: its EasyMesh node tracker (v2.41+), else its own hardware row.
-            if (row.meshRole === "main" || (ownHardware && !row.meshRole && !routerName)) {
-              const hostname = row.hostname && row.hostname !== "—" ? row.hostname : null;
-              routerName = hostname ?? (row.name && row.name !== "—" ? row.name : routerName);
-            }
             const linked = linkedDevices.get(row.macNormalized);
             const icon = entryDomain === "tplink_router" && linked
               ? resolveDeviceIconTarget({ deviceId, linkedDeviceId: linked.deviceId, meshRole: row.meshRole }, ownHardware)
@@ -1669,13 +1659,7 @@ export class TplinkRouterCard extends LitElement {
           platformOf: (entityId) => platformByEntity.get(entityId),
           isClientRow: (row) => clientEntityIds.has(row.entity_id),
           metricsOf,
-          mainNetworkLabel: entryDomain === "tplink_router" ? "host" : "wifi",
         });
-        if (entryDomain === "tplink_router") {
-          rows = nameRouterWirelessClients(rows, routerName, (row) =>
-            clientEntityIds.has(row.entity_id),
-          );
-        }
       }
     }
 
