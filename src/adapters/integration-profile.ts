@@ -157,9 +157,9 @@ const TPLINK_ROUTER_COLUMN_KEYS = [
 ] as const;
 
 // Columns of access point clients on a router entry (`resolve_access_point_clients`): the router
-// has no SNR, RSSI percentage or SSID of its own, so they are filled from the access point. All
-// three are opt-in: the router's own clients never have them.
-export const ACCESS_POINT_RADIO_COLUMN_KEYS = ["snr", "signalStrength", "ssid"] as const;
+// has no SNR or RSSI percentage of its own, so they are filled from the access point. Both are
+// opt-in: the router's own clients never have them.
+export const ACCESS_POINT_RADIO_COLUMN_KEYS = ["snr", "signalStrength"] as const;
 
 // Opt-in only for these domains; other domains show the same keys by default.
 const DOMAIN_OPT_IN_COLUMN_KEYS: Partial<Record<SupportedIntegrationDomain, readonly ColumnKey[]>> = {
