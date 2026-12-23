@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `tplink_router` / `tplink_deco` (#25): set `show_upnp_stats: true` to show the router's internet status, download and upload speed and WAN uptime from the UPnP/IGD integration of the same router (matched by MAC only, a Deco's MAC also from its `tplink_deco` identifier, and the main Deco when the selected device is a satellite; with no single match nothing is shown). Uptime is shown as a duration. Off by default; it can be switched on in the visual editor.
+
 ## 0.7.1
 
 ### Added
@@ -25,7 +31,6 @@
 - Action icons fall back to role and name based icons when an integration publishes no `icon` attribute.
 - `tplink_router` / `tplink_deco` (#18): the optional `linkedDevice` column opens the Home Assistant device that another integration registers for a client's MAC. The column stays empty on router and mesh node rows.
 - `tplink_router` / `tplink_deco` (#20): set `resolve_access_point_clients: true` to show the wireless network, band and access point for a wired client with a unique MAC match in Omada. Off by default; an unreported AP name stays blank (`—`).
-- `tplink_router` / `tplink_deco`: set `show_upnp_stats: true` to show the router's internet status, download and upload speed and WAN uptime from the UPnP/IGD integration of the same router (matched by MAC only; with no single match nothing is shown). Off by default; it can be switched on in the visual editor.
 - Card editor: `resolve_access_point_clients` can be switched on in the visual editor.
 - `tplink_router`: set `linked_client_icons_only: true` to hide the name-column icon on clients without a matching device from another integration. Router and mesh node icons are unaffected. The option is off by default.
 - `default_sort` (#24): choose the initial sort column and direction per card in the visual editor or YAML.
