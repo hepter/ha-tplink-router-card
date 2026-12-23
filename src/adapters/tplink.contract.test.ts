@@ -250,6 +250,22 @@ describe("tplink adapter contract fixtures", () => {
     expect(mapTrackerStateToRow(unavailable, "MBps", "auto").isOnline).toBe(false);
   });
 
+  it("shows the router radio channel tplink_router publishes on a Wi-Fi client", () => {
+    const base: HassEntity = {
+      entity_id: "device_tracker.phone",
+      state: "home",
+      attributes: { source_type: "router", friendly_name: "Phone", connection: "host", band: "5G", channel: 149 },
+    };
+    const row = mapTrackerStateToRow(base, "MBps", "auto");
+    expect(row.channel).toBe("149");
+    expect(row.channelValue).toBe(149);
+
+    for (const channel of [0, null, "auto"]) {
+      const other = { ...base, attributes: { ...base.attributes, channel } };
+      expect(mapTrackerStateToRow(other, "MBps", "auto").channelValue).toBeNull();
+    }
+  });
+
   it("fills omada-only columns with placeholders for tplink rows", () => {
     const state: HassEntity = {
       entity_id: "device_tracker.plain_client",

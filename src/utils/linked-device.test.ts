@@ -198,6 +198,47 @@ describe("resolveDeviceIconTarget", () => {
     expect([...set]).toEqual(["satellite"]);
   });
 
+  it("does not count a client device made by the per-client Wi-Fi sensors as router hardware", () => {
+    const set = routerHardwareDevices(
+      [
+        // tplink_router Wi-Fi client sensors: identifier and connection in format_mac form
+        {
+          id: "phone",
+          config_entry_id: ROUTER_ENTRY,
+          identifiers: [["tplink_router", "00:00:5e:00:53:01"]],
+          connections: [["mac", "00:00:5e:00:53:01"]],
+        },
+        {
+          id: "router",
+          config_entry_id: ROUTER_ENTRY,
+          identifiers: [["tplink_router", "00-00-5E-00-53-A0"]],
+          manufacturer: "TPLink",
+          model: "Archer AX72",
+        },
+        // a client device that kept the metadata of another integration's device
+        {
+          id: "tv",
+          config_entry_id: ROUTER_ENTRY,
+          identifiers: [["tplink_router", "00:00:5e:00:53:02"]],
+          manufacturer: "LG",
+          model: "OLED",
+        },
+        {
+          id: "satellite",
+          config_entry_id: ROUTER_ENTRY,
+          identifiers: [["tplink_router", "00-00-5E-00-53-B0"]],
+        },
+        {
+          id: "deco",
+          config_entry_id: "deco",
+          identifiers: [["tplink_deco", "00:00:5e:00:53:c0"]],
+        },
+      ],
+      ROUTER_DOMAINS,
+    );
+    expect([...set].sort()).toEqual(["deco", "router", "satellite"]);
+  });
+
   it("shows no icon without any device", () => {
     expect(resolveDeviceIconTarget({ meshRole: null })).toBeNull();
   });

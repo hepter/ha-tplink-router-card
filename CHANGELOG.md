@@ -2,10 +2,25 @@
 
 ## Unreleased
 
-### Changed
+### Added
 
-- `resolve_access_point_clients` no longer depends on a list of access point integrations. A wired client row takes its network, band and access point from any other online `device_tracker` that reports the same MAC as a Wi-Fi client: an SSID, a band (`5 GHz`, `band5`, `5180` MHz, …) or a wireless link type, and nothing that says it is wired. Deco clients, mesh systems, a second router in access point mode and other integrations now work next to Omada. The card's own trackers, mesh nodes, Deco units and GPS / Bluetooth trackers are never a source, and a MAC reported by more than one source is still skipped.
-- `resolve_access_point_clients`: everything else the source reports about the client is filled into its own column: `ssid`, `connectedTo`, `channel`, `wifiMode`, `signal` (RSSI), `snr`, `signalStrength`, `tx` / `rx` link rate, `powerSave`, `lastSeen` and `vendor`. Both the Omada and the router / Deco attribute names are read. A value the router row already has is kept, and a field the source does not report stays `—`.
+- `tplink_router` / `tplink_deco` (#29): `resolve_access_point_clients` also takes the network, band and access point from a Wi-Fi client of a `tplink_deco` entry or of a second `tplink_router` entry. Omada stays first, and a MAC is ambiguous only among trackers of the same group.
+
+### Fixed
+
+- `resolve_access_point_clients`: an access point tracker whose `ssid` is `unknown` (or empty) no longer counts as a Wi-Fi network; the connection then shows `Wi-Fi`.
+
+## 0.7.1
+
+### Added
+
+- `tplink_router` (integration v2.53.0+, #30): the optional `channel` column shows the router radio channel of Wi-Fi clients.
+- `tplink_router` / `tplink_deco` (#22): with `resolve_access_point_clients: true`, access point clients also show their RSSI (`signal`), `snr` and signal quality (`signalStrength`), read from the access point tracker or the client's sensors. `snr` and `signalStrength` are optional columns.
+
+### Fixed
+
+- #28: `tplink_router` 2.51.0 to 2.52.1 registered Wi-Fi clients with a `tplink_router` device identifier, which can remain after an update, and the card treated those clients as router hardware: the name icon opened the router-side device, `linkedDevice` stayed empty and `resolve_access_point_clients` left access point clients as `Wired`.
+- Omada: a client with `snr` in its name showed its RSSI in the `snr` column.
 
 ## 0.7.0
 

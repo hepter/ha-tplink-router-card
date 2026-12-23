@@ -464,6 +464,19 @@ describe("omada_open_api adapter contract fixture", () => {
     expect(rows.some((row) => row.name.includes("Site"))).toBe(false);
   });
 
+  it("reads RSSI and SNR of a client whose own name contains snr", () => {
+    const sensor = (entity_id: string, state: string, unit_of_measurement: string): HassEntity =>
+      ({ entity_id, state, attributes: { unit_of_measurement } });
+    const states = Object.fromEntries([
+      sensor("sensor.snr_phone_snr", "30", "dB"),
+      sensor("sensor.snr_phone_rssi", "-65", "dBm"),
+    ].map((state) => [state.entity_id, state]));
+    const registry = Object.keys(states).map((entity_id) => ({
+      entity_id, platform: "omada_open_api", config_entry_id: "omada", device_id: "phone",
+    }));
+    expect(buildOmadaClientMetrics(states, registry, "omada").get("phone")).toMatchObject({ rssi: -65, snr: 30 });
+  });
+
   it("collapses the doubled has_entity_name friendly name back to the device name", () => {
     expect(byEntity.get("device_tracker.vm_phone_001")?.name).toBe("vm-phone-001");
     expect(byEntity.get("device_tracker.virtual_eap670_hall")?.name).toBe("Virtual EAP670 Hall");

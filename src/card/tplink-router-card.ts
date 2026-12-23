@@ -26,7 +26,7 @@ import {
   type ActionDeviceOption,
 } from "../utils/action-device-options";
 import { formatSpeed } from "../utils/format";
-import { buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
+import { buildOmadaClientMetrics, buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
 import {
   applyMeshParentNames,
   applyMeshSignalScale,
@@ -1651,8 +1651,23 @@ export class TplinkRouterCard extends LitElement {
         ),
       );
       if (resolveAP) {
-        rows = resolveAccessPointClients(rows, this.hass.states, {
+        const states = this.hass.states;
+        const registryByEntity = new Map(
+          this._entityRegistry.map((item) => [item.entity_id, item] as const),
+        );
+        const metricsByEntry = new Map<string, ReturnType<typeof buildOmadaClientMetrics>>();
+        rows = resolveAccessPointClients(rows, states, {
+          platformOf: (entityId) => registryByEntity.get(entityId)?.platform,
+          isOwnTracker: (entityId) => registryByEntity.get(entityId)?.config_entry_id === entryId,
           isClientRow: (row) => clientEntityIds.has(row.entity_id),
+          metricsOf: (trackerEntityId) => {
+            const tracker = registryByEntity.get(trackerEntityId);
+            if (!tracker?.config_entry_id || !tracker.device_id) return undefined;
+            const metrics = metricsByEntry.get(tracker.config_entry_id) ??
+              buildOmadaClientMetrics(states, this._entityRegistry, tracker.config_entry_id);
+            metricsByEntry.set(tracker.config_entry_id, metrics);
+            return metrics.get(tracker.device_id);
+          },
         });
       }
     }
