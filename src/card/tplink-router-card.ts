@@ -25,7 +25,7 @@ import {
   buildActionDeviceOptions,
   type ActionDeviceOption,
 } from "../utils/action-device-options";
-import { formatBytes, formatSpeed } from "../utils/format";
+import { formatBytes, formatDuration, formatSpeed } from "../utils/format";
 import { buildOmadaClientMetrics, buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
 import {
   applyMeshParentNames,
@@ -51,7 +51,13 @@ import {
 } from "../utils/linked-device";
 import type { LinkedDevice } from "../utils/linked-device";
 import { resolveAccessPointClients } from "../utils/access-point-clients";
-import { collectUpnpStats, findUpnpDevice, isWanDown, type UpnpStats } from "../utils/upnp-stats";
+import {
+  collectUpnpStats,
+  findUpnpDevice,
+  isWanDown,
+  mainRouterDevice,
+  type UpnpStats,
+} from "../utils/upnp-stats";
 import type {
   ConfigEntry,
   DeviceRegistryEntry,
@@ -291,6 +297,9 @@ const isEmptySortValue = (value: unknown) => {
   }
   return false;
 };
+
+/** Seconds per unit of a duration sensor, for the UPnP/IGD uptime chip. */
+const DURATION_SECONDS: Record<string, number> = { s: 1, min: 60, h: 3600, d: 86400 };
 
 export class TplinkRouterCard extends LitElement {
   static properties = {
@@ -1320,9 +1329,12 @@ export class TplinkRouterCard extends LitElement {
   private _getUpnpStats(
     entryDomain: string | undefined,
     routerDevice: DeviceRegistryEntry | undefined,
+    entryId?: string,
   ): UpnpStats {
     if (this._config?.show_upnp_stats !== true || this._isOmadaDomain(entryDomain)) return {};
-    const device = findUpnpDevice(this._deviceRegistry, routerDevice);
+    // On a Deco mesh the selected device can be a satellite; the IGD device has the main Deco's MAC.
+    const matchDevice = mainRouterDevice(this._deviceRegistry, routerDevice, entryId);
+    const device = findUpnpDevice(this._deviceRegistry, matchDevice);
     return collectUpnpStats(this._entityRegistry, this.hass?.states ?? {}, device?.id);
   }
 
@@ -1331,6 +1343,11 @@ export class TplinkRouterCard extends LitElement {
     const t = (key: string, vars?: Record<string, string | number>) => localize(this.hass, key, vars);
     const format = (state: HassEntity | undefined) => {
       if (!state) return "";
+      // The uptime sensor reports seconds; a duration reads better than "864,000 s".
+      const seconds = DURATION_SECONDS[String(state.attributes.unit_of_measurement ?? "")];
+      if (seconds && Number.isFinite(Number(state.state)) && state.state !== "") {
+        return formatDuration(Number(state.state) * seconds);
+      }
       // Byte counters read better scaled (GB) than as a raw count of bytes.
       if (state.attributes.unit_of_measurement === "B" && Number.isFinite(Number(state.state))) {
         return formatBytes(Number(state.state));
@@ -2944,7 +2961,7 @@ export class TplinkRouterCard extends LitElement {
         : nonTrackerEntryStates;
     const localUrl = this._getLocalUrl(entryTitle, routerDevice, routerStates);
     const publicIp = this._getPublicIp(routerStates);
-    const upnpStats = this._getUpnpStats(entryDomain, routerDevice);
+    const upnpStats = this._getUpnpStats(entryDomain, routerDevice, entryId);
     const routerStats = this._getRouterStats(routerStates);
     const routerDetails = this._getRouterDetails(routerStates, routerDevice);
     const routerInfoLines = [
