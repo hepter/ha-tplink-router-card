@@ -215,17 +215,28 @@ describe("resolveDeviceIconTarget", () => {
           manufacturer: "TPLink",
           model: "Archer AX72",
         },
-        // a satellite the integration knows the model of keeps counting as hardware
+        // a client device that kept the metadata of another integration's device
+        {
+          id: "tv",
+          config_entry_id: ROUTER_ENTRY,
+          identifiers: [["tplink_router", "00:00:5e:00:53:02"]],
+          manufacturer: "LG",
+          model: "OLED",
+        },
         {
           id: "satellite",
           config_entry_id: ROUTER_ENTRY,
-          identifiers: [["tplink_router", "00:00:5e:00:53:b0"]],
-          model: "Deco X50",
+          identifiers: [["tplink_router", "00-00-5E-00-53-B0"]],
+        },
+        {
+          id: "deco",
+          config_entry_id: "deco",
+          identifiers: [["tplink_deco", "00:00:5e:00:53:c0"]],
         },
       ],
       ROUTER_DOMAINS,
     );
-    expect([...set].sort()).toEqual(["router", "satellite"]);
+    expect([...set].sort()).toEqual(["deco", "router", "satellite"]);
   });
 
   it("shows no icon without any device", () => {
