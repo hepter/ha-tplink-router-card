@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntity } from "../core/types";
 import { mapTrackerStateToRow, type MappedTrackerRow } from "../adapters/tplink";
-import {
-  bandOf,
-  readAccessPointSource,
-  resolveAccessPointClients,
-  type ResolveAccessPointOptions,
-} from "./access-point-clients";
+import { resolveAccessPointClients, type ResolveAccessPointOptions } from "./access-point-clients";
 
 const state = (entity_id: string, attributes: Record<string, unknown>, value = "home"): HassEntity =>
   ({ entity_id, state: value, attributes }) as HassEntity;
@@ -14,9 +9,6 @@ const state = (entity_id: string, attributes: Record<string, unknown>, value = "
 const routerRow = (attributes: Record<string, unknown>, value = "home", id = "device_tracker.router_client") =>
   mapTrackerStateToRow(state(id, attributes, value), "Mbps", "auto");
 
-const wiredRow = (mac = "02:00:00:00:00:01") => routerRow({ connection: "wired", mac, ap_name: "*Archer AX72" });
-
-// Omada (omada_open_api / tplink_omada) client tracker.
 const omadaClient = state("device_tracker.phone", {
   source_type: "router",
   mac: "02-00-00-00-00-01",
@@ -27,16 +19,15 @@ const omadaClient = state("device_tracker.phone", {
   connection_type: "wireless",
 });
 
-const options = (isClientRow: (row: MappedTrackerRow) => boolean = () => true): ResolveAccessPointOptions => ({
-  isClientRow,
-});
-
-const resolveOne = (row: MappedTrackerRow, ...sources: HassEntity[]) =>
-  resolveAccessPointClients([row], Object.fromEntries(sources.map((s) => [s.entity_id, s])), options())[0];
+const options = (
+  platforms: Record<string, string> = { "device_tracker.phone": "omada_open_api" },
+  isClientRow: (row: MappedTrackerRow) => boolean = () => true,
+): ResolveAccessPointOptions => ({ platformOf: (id) => platforms[id], isClientRow });
 
 describe("resolveAccessPointClients", () => {
   it("shows a wired client with one MAC match with its network, band and access point", () => {
-    const resolved = resolveOne(routerRow({ connection: "wired", mac: "02:00:00:00:00:01", ip: "192.168.0.10", ap_name: "*Archer AX72" }), omadaClient);
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", ip: "192.168.0.10", ap_name: "*Archer AX72" });
+    const [resolved] = resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, options());
     expect(resolved.connectionType).toBe("iot");
     expect(resolved.connection).toBe("Home IoT");
     expect(resolved.bandType).toBe("2g");
@@ -45,174 +36,61 @@ describe("resolveAccessPointClients", () => {
     expect(resolved.apIsMainNode).toBe(false);
   });
 
-  it("takes a Deco client tracker (band5 link type, guest interface, deco_device) as a source", () => {
-    const deco = state("device_tracker.deco_tablet", {
-      source_type: "router",
-      mac: "02:00:00:00:00:01",
-      connection_type: "band5",
-      interface: "guest",
-      deco_device: "Hallway",
-    });
-    expect(resolveOne(wiredRow(), deco)).toMatchObject({
-      connection: "Wi-Fi", connectionType: "guest", bandType: "5g", band: "5G", apName: "Hallway",
-    });
+  it("reads the access point's band written with a space (5 GHz)", () => {
+    const five = state("device_tracker.tv", { ...omadaClient.attributes, mac: "aa-bb-cc-00-11-22", band: "5 GHz", ssid: "Home" });
+    const row = routerRow({ connection: "wired", mac: "aa:bb:cc:00:11:22" });
+    const [resolved] = resolveAccessPointClients([row], { [five.entity_id]: five }, options({ "device_tracker.tv": "tplink_omada" }));
+    expect(resolved.bandType).toBe("5g");
+    expect(resolved.connectionType).toBe("wifi");
   });
 
-  it("takes a client of a second TP-Link router or mesh in access point mode as a source", () => {
-    const secondRouter = state("device_tracker.upstairs_phone", {
-      source_type: "router",
-      mac: "02:00:00:00:00:01",
-      connection: "host",
-      band: "5G",
-      ap_name: "*Deco X50",
-    });
-    expect(resolveOne(wiredRow(), secondRouter)).toMatchObject({
-      connectionType: "wifi", bandType: "5g", apName: "Deco X50", apIsMainNode: false,
-    });
-  });
-
-  it("accepts a source from an integration it has never seen when the tracker says it is wireless", () => {
-    const unknownIntegration = state("device_tracker.other", {
-      macaddress: "02:00:00:00:00:01",
-      wireless: true,
-      access_point: "Garage AP",
-      frequency: 5180,
-    });
-    expect(resolveOne(wiredRow(), unknownIntegration)).toMatchObject({
-      connection: "Wi-Fi", connectionType: "wifi", bandType: "5g", apName: "Garage AP",
-    });
-  });
-
-  it("fills every column the source reports into the matching field", () => {
-    const omada = state("device_tracker.laptop", {
-      source_type: "router",
-      mac: "02:00:00:00:00:01",
-      ssid: "Home",
-      connected_ap: "EAP670",
-      connection_type: "wireless",
-      band: "5 GHz",
-      channel: 149,
-      rssi: -61,
-      snr: 34,
-      signal_strength_percent: 82,
-      wifi_mode: "11ax",
-      power_save: "off",
-      tx_rate: 1201,
-      rx_rate: 864,
-      vendor: "Intel",
-    });
-    const resolved = resolveOne(wiredRow(), omada);
+  it("clears the router name and main badge when the matching AP tracker does not name its AP", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", ap_name: "*Archer" });
+    const phone = state(omadaClient.entity_id, { mac: row.mac, ssid: "Home", band: "5 GHz" });
+    const [resolved] = resolveAccessPointClients([row], { [phone.entity_id]: phone }, options());
     expect(resolved).toMatchObject({
-      ssid: "Home",
-      connectedTo: "EAP670",
-      channel: "149",
-      channelValue: 149,
-      signalValue: -61,
-      signal: "-61 dBm",
-      snrValue: 34,
-      snr: "34 dB",
-      signalStrengthValue: 82,
-      wifiModeValue: 6,
-      powerSaveValue: 0,
-      powerSave: "Off",
-      vendor: "Intel",
-    });
-    expect(resolved.txRateValue).toBeGreaterThan(0);
-    expect(resolved.rxRateValue).toBeGreaterThan(0);
-    expect(resolved.signalColor).not.toBe(wiredRow().signalColor);
-  });
-
-  it("reads the same fields from router / Deco attribute names", () => {
-    const deco = state("device_tracker.deco_laptop", {
-      mac: "02:00:00:00:00:01",
-      connection_type: "band5",
-      deco_device: "Office",
-      signal: -55,
-      tx_rate: 866000,
-      rx_rate: 650000,
-    });
-    const resolved = resolveOne(wiredRow(), deco);
-    expect(resolved).toMatchObject({ connectedTo: "Office", signalValue: -55, apName: "Office" });
-    expect(resolved.txRateValue).toBeGreaterThan(0);
-  });
-
-  it("keeps a value the router row already has", () => {
-    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01", signal: -40, tx_rate: 1000 });
-    const omada = state("device_tracker.laptop", { ...omadaClient.attributes, rssi: -70, tx_rate: 300 });
-    const resolved = resolveOne(row, omada);
-    expect(resolved.signalValue).toBe(-40);
-    expect(resolved.txRateValue).toBe(row.txRateValue);
-  });
-
-  it("leaves a field empty when the source does not report it", () => {
-    const resolved = resolveOne(wiredRow(), omadaClient);
-    expect(resolved).toMatchObject({ snr: "—", snrValue: null, wifiMode: "—", powerSave: "—", channel: "—" });
-  });
-
-  it("clears the router name and main badge when the matching source does not name its AP", () => {
-    const phone = state(omadaClient.entity_id, { mac: "02:00:00:00:00:01", ssid: "Home", band: "5 GHz" });
-    expect(resolveOne(wiredRow(), phone)).toMatchObject({
       connectionType: "wifi", band: "5G", apName: "—", apNameValue: null, apIsMainNode: false,
     });
   });
 
   it("does not match by IP: a different device with the same IP stays wired", () => {
     const row = routerRow({ connection: "wired", mac: "aa:bb:cc:dd:ee:ff", ip: "192.168.0.10" });
-    expect(resolveOne(row, omadaClient)).toBe(row);
+    expect(resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, options())[0]).toBe(row);
   });
 
-  it("skips a MAC reported by more than one source", () => {
-    const deco = state("device_tracker.deco_phone", { mac: "02:00:00:00:00:01", connection_type: "band5" });
-    const row = wiredRow();
-    expect(resolveOne(row, omadaClient, deco)).toBe(row);
+  it("skips a MAC reported by more than one access point tracker", () => {
+    const other = state("device_tracker.phone_2", { ...omadaClient.attributes, ssid: "Guest", connected_ap: "EAP245" });
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
+    const opts = options({ "device_tracker.phone": "omada_open_api", "device_tracker.phone_2": "omada_open_api" });
+    expect(resolveAccessPointClients([row], { a: omadaClient, b: other }, opts)[0]).toBe(row);
   });
 
-  it("never uses the rows' own trackers as a source", () => {
-    const own = routerRow({ connection: "IoT", band: "2G", mac: "02:00:00:00:00:01" }, "home", "device_tracker.own");
-    const wired = wiredRow();
-    const rows = resolveAccessPointClients(
-      [wired, own],
-      { [own.entity_id]: state(own.entity_id, { connection: "IoT", band: "2G", mac: "02:00:00:00:00:01" }) },
-      options(),
-    );
-    expect(rows[0]).toBe(wired);
-  });
-
-  it("ignores trackers that do not report a Wi-Fi client", () => {
-    const row = wiredRow();
-    const sources = [
-      state("device_tracker.gps", { source_type: "gps", mac: "02:00:00:00:00:01", ssid: "Home" }),
-      state("device_tracker.switch_port", { mac: "02:00:00:00:00:01", connection_type: "wired", ssid: "Home" }),
-      state("device_tracker.flagged", { mac: "02:00:00:00:00:01", wireless: false, band: "5G" }),
-      state("device_tracker.no_hint", { source_type: "router", mac: "02:00:00:00:00:01", ip: "192.168.0.10" }),
-      state("device_tracker.mesh_node", { mac: "02:00:00:00:00:01", is_main_router: false, connection_type: "band5" }),
-      state("device_tracker.deco_unit", { mac: "02:00:00:00:00:01", device_type: "deco", connection_type: "band5" }),
-      state("sensor.not_a_tracker", { mac: "02:00:00:00:00:01", ssid: "Home" }),
-      // The access point's own tracker (omada_open_api network device): no Wi-Fi client data.
-      state("device_tracker.eap670", { source_type: "router", mac: "02:00:00:00:00:01", host_name: "EAP670", model: "EAP670(US) v2.0", detail_status: "Connected" }),
-    ];
-    for (const source of sources) expect(resolveOne(row, source)).toBe(row);
+  it("ignores trackers that are not from a known access point integration", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
+    expect(resolveAccessPointClients([row], { a: omadaClient }, options({ "device_tracker.phone": "unifi" }))[0]).toBe(row);
+    expect(resolveAccessPointClients([row], { a: omadaClient }, options({}))[0]).toBe(row);
   });
 
   it("leaves nodes (router, mesh node, Deco unit) unchanged", () => {
     const node = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" }, "home", "device_tracker.deco_hall");
-    const opts = options((row) => row.entity_id !== "device_tracker.deco_hall");
+    const opts = options(undefined, (row) => row.entity_id !== "device_tracker.deco_hall");
     expect(resolveAccessPointClients([node], { a: omadaClient }, opts)[0]).toBe(node);
   });
 
-  it("leaves offline rows, wireless rows and offline sources unchanged", () => {
+  it("leaves offline rows, wireless rows and offline access point clients unchanged", () => {
     const offlineRow = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" }, "not_home");
     const wifi = routerRow({ connection: "IoT", band: "2G", mac: "02:00:00:00:00:01" });
     const wired = routerRow({ connection: "wired", mac: "11:22:33:44:55:66" });
     const offlineAp = state("device_tracker.old", { ...omadaClient.attributes, mac: "11-22-33-44-55-66" }, "not_home");
-    const rows = resolveAccessPointClients([offlineRow, wifi, wired], { a: omadaClient, b: offlineAp }, options());
+    const opts = options({ "device_tracker.phone": "omada_open_api", "device_tracker.old": "omada_open_api" });
+    const rows = resolveAccessPointClients([offlineRow, wifi, wired], { a: omadaClient, b: offlineAp }, opts);
     expect(rows[0]).toBe(offlineRow);
     expect(rows[1]).toBe(wifi);
     expect(rows[2]).toBe(wired);
   });
 
-  it("does nothing without sources", () => {
-    const row = wiredRow();
+  it("does nothing without access point trackers", () => {
+    const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
     expect(resolveAccessPointClients([row], {}, options())[0]).toBe(row);
   });
 
@@ -247,21 +125,141 @@ describe("resolveAccessPointClients", () => {
   });
 });
 
-describe("readAccessPointSource", () => {
-  it("reads the SSID, AP and band from Omada attributes", () => {
-    expect(readAccessPointSource(omadaClient)).toEqual({
-      ssid: "Home IoT", apName: "EAP670", bandType: "2g", interfaceName: null,
-    });
+describe("resolveAccessPointClients: Deco and second router sources", () => {
+  const wiredRow = () =>
+    routerRow({ connection: "wired", mac: "AA-BB-CC-DD-EE-FF", ip: "192.168.0.60" });
+  const decoClient = state("device_tracker.guest_tv", {
+    source_type: "router",
+    device_type: "client",
+    mac: "AA-BB-CC-DD-EE-FF",
+    interface: "iot",
+    connection_type: "band5",
+    deco_device: "Living Room",
   });
-});
+  const secondRouterClient = state("device_tracker.ap_laptop", {
+    source_type: "router",
+    mac: "AA-BB-CC-DD-EE-FF",
+    connection: "host",
+    band: "2G",
+    signal: -40,
+    ap_name: "Archer AX55",
+  });
 
-describe("bandOf", () => {
-  it.each([
-    ["2.4 GHz", "2g"], ["2.4GHz", "2g"], ["2G", "2g"], ["band2_4", "2g"], ["24GHz", "2g"], ["2412", "2g"],
-    ["5 GHz", "5g"], ["5G", "5g"], ["band5", "5g"], ["5180 MHz", "5g"],
-    ["6 GHz", "6g"], ["6G", "6g"], ["band6", "6g"], ["5955", "6g"],
-    ["80MHz", "unknown"], ["host", "unknown"], [null, "unknown"],
-  ])("%s -> %s", (input, expected) => {
-    expect(bandOf(input)).toBe(expected);
+  it("shows the network, band and Deco of a Deco client", () => {
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [decoClient.entity_id]: decoClient },
+      options({ [decoClient.entity_id]: "tplink_deco" }),
+    );
+    expect(row.connectionType).toBe("iot");
+    expect(row.bandType).toBe("5g");
+    expect(row.band).toBe("5G");
+    expect(row.apName).toBe("Living Room");
+  });
+
+  it("uses a client of a second tplink_router entry, but never a tracker of the card's own entry", () => {
+    const sources = { [secondRouterClient.entity_id]: secondRouterClient };
+    const platforms = { [secondRouterClient.entity_id]: "tplink_router" };
+    const [row] = resolveAccessPointClients([wiredRow()], sources, options(platforms));
+    expect(row.bandType).toBe("2g");
+    expect(row.apName).toBe("Archer AX55");
+    const own = {
+      ...options(platforms),
+      isOwnTracker: (id: string) => id === secondRouterClient.entity_id,
+    };
+    const [unchanged] = resolveAccessPointClients([wiredRow()], sources, own);
+    expect(unchanged.connectionType).toBe("wired");
+  });
+
+  it("copies only the network, band and access point, not the source's other fields", () => {
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [secondRouterClient.entity_id]: secondRouterClient },
+      options({ [secondRouterClient.entity_id]: "tplink_router" }),
+    );
+    expect(row.signalValue).toBeNull();
+    expect(row.signal).toBe(wiredRow().signal);
+  });
+
+  it("keeps the Omada match when a Deco reports the same client", () => {
+    const omada = state("device_tracker.phone", {
+      ...omadaClient.attributes,
+      mac: "AA-BB-CC-DD-EE-FF",
+    });
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [omada.entity_id]: omada, [decoClient.entity_id]: decoClient },
+      options({ [omada.entity_id]: "omada_open_api", [decoClient.entity_id]: "tplink_deco" }),
+    );
+    expect(row.apName).toBe("EAP670");
+    expect(row.connection).toBe("Home IoT");
+  });
+
+  it("skips a MAC reported by two Deco or router clients", () => {
+    const other = state("device_tracker.guest_tv_2", { ...decoClient.attributes });
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [decoClient.entity_id]: decoClient, [other.entity_id]: other },
+      options({ [decoClient.entity_id]: "tplink_deco", [other.entity_id]: "tplink_router" }),
+    );
+    expect(row.connectionType).toBe("wired");
+  });
+
+  it("ignores Deco units, mesh nodes, wired clients and clients with no band", () => {
+    const sources = {
+      "device_tracker.deco_unit": state("device_tracker.deco_unit", {
+        device_type: "deco",
+        mac: "AA-BB-CC-DD-EE-FF",
+        connection_type: ["band5"],
+        deco_device: "Living Room",
+      }),
+      "device_tracker.node": state("device_tracker.node", {
+        is_main_router: false,
+        mac: "AA-BB-CC-DD-EE-FF",
+        band: "5G",
+        connection: "host",
+      }),
+    };
+    const platforms = {
+      "device_tracker.deco_unit": "tplink_deco",
+      "device_tracker.node": "tplink_router",
+    };
+    expect(
+      resolveAccessPointClients([wiredRow()], sources, options(platforms))[0].connectionType,
+    ).toBe("wired");
+    for (const attributes of [
+      { mac: "AA-BB-CC-DD-EE-FF", connection_type: "wired", deco_device: "Living Room" },
+      { mac: "AA-BB-CC-DD-EE-FF", connection: "host" },
+    ]) {
+      const tracker = state("device_tracker.client", attributes);
+      const [row] = resolveAccessPointClients(
+        [wiredRow()],
+        { [tracker.entity_id]: tracker },
+        options({ [tracker.entity_id]: "tplink_deco" }),
+      );
+      expect(row.connectionType).toBe("wired");
+    }
+  });
+
+  it('does not count ssid "unknown" as Wi-Fi', () => {
+    const unknown = state("device_tracker.phone", {
+      source_type: "router",
+      mac: "AA-BB-CC-DD-EE-FF",
+      ssid: "unknown",
+    });
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [unknown.entity_id]: unknown },
+      options(),
+    );
+    expect(row.connectionType).toBe("wired");
+    const named = state("device_tracker.phone", { ...unknown.attributes, connected_ap: "EAP670" });
+    const [withAp] = resolveAccessPointClients(
+      [wiredRow()],
+      { [named.entity_id]: named },
+      options(),
+    );
+    expect(withAp.connection).toBe("Wi-Fi");
+    expect(withAp.apName).toBe("EAP670");
   });
 });
