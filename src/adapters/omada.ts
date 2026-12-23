@@ -427,6 +427,7 @@ const mapSensorMetric = (state: HassEntity, target: OmadaClientMetrics) => {
     .toLowerCase()
     .trim();
   const text = `${id} ${name}`;
+  const unit = (state.attributes as Record<string, unknown>).unit_of_measurement;
 
   if (isPercentageSensor(state)) {
     mapPercentageMetric(state, text, target);
@@ -477,7 +478,8 @@ const mapSensorMetric = (state: HassEntity, target: OmadaClientMetrics) => {
     target.txActivityMBps = toNumber(state.state);
     return;
   }
-  if (text.includes("snr")) {
+  // The text includes the client's own name, so the unit decides between SNR (dB) and RSSI (dBm).
+  if (text.includes("snr") && unit !== "dBm") {
     target.snr = toNumber(state.state);
     return;
   }

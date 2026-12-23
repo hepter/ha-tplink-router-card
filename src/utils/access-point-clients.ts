@@ -5,6 +5,9 @@ import {
   normalizeConnection,
   normalizeMac,
   plainApName,
+  signalColor,
+  signalPercentColor,
+  toNumber,
   type MappedTrackerRow,
 } from "../adapters/tplink";
 
@@ -22,7 +25,26 @@ export interface ResolveAccessPointOptions {
   platformOf: (entityId: string) => string | undefined;
   /** Whether a router row is a client (not the router, a mesh node or a Deco unit). */
   isClientRow: (row: MappedTrackerRow) => boolean;
+  /**
+   * Radio metrics of the access point client, from the sensors of its device (omada_open_api
+   * publishes RSSI / SNR / signal strength as sensors, not as tracker attributes).
+   */
+  metricsOf?: (trackerEntityId: string) => AccessPointClientMetrics | undefined;
 }
+
+export interface AccessPointClientMetrics {
+  rssi: number | null;
+  snr: number | null;
+  signalPercent: number | null;
+}
+
+const firstNumber = (attrs: Record<string, unknown>, keys: string[]) => {
+  for (const key of keys) {
+    const value = toNumber(attrs[key]);
+    if (value !== null) return value;
+  }
+  return null;
+};
 
 const isWirelessAccessPointTracker = (
   state: HassEntity,
@@ -74,8 +96,30 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
     // Access points report "5 GHz"; the router helper expects "5G", so drop the spaces first.
     const bandType = normalizeBand(String(attrs.band ?? attrs.radio ?? "").replace(/\s+/g, ""));
     const apName = plainApName(attrs.connected_ap ?? attrs.ap_name);
+    // The router only sees the access point's cable, so it has no radio data for this client.
+    // Take it from the access point; a value the router row already has is kept.
+    const metrics = options.metricsOf?.(source.entity_id);
+    const rssi =
+      row.signalValue ??
+      firstNumber(attrs, ["rssi", "signal", "rssi_dbm"]) ??
+      metrics?.rssi ??
+      null;
+    const snr = row.snrValue ?? firstNumber(attrs, ["snr", "snr_db"]) ?? metrics?.snr ?? null;
+    const percent =
+      row.signalStrengthValue ??
+      firstNumber(attrs, ["signal_strength_percent", "signal_level"]) ??
+      metrics?.signalPercent ??
+      null;
     return {
       ...row,
+      signal: rssi !== null ? `${rssi} dBm` : row.signal,
+      signalValue: rssi,
+      signalColor: signalColor(rssi),
+      snr: snr !== null ? `${snr} dB` : row.snr,
+      snrValue: snr,
+      signalStrength: percent !== null ? `${percent}%` : row.signalStrength,
+      signalStrengthValue: percent,
+      signalStrengthColor: signalPercentColor(percent),
       connection: ssid || "Wi-Fi",
       connectionType: network === "unknown" || network === "wired" ? "wifi" : network,
       band: bandType === "unknown" ? row.band : BAND_LABELS[bandType],

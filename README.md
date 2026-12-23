@@ -17,7 +17,7 @@ A Lovelace card for Home Assistant focused on TP-Link client monitoring and quic
 **📊 Rich Data Visualization**
 - **Live Client Table:** Real-time mapping directly from router `device_tracker` entities.
 - **Access Point Column:** See which mesh node / access point each client is attached to (`tplink_router` EasyMesh, `tplink_deco`, `omada`, `omada_open_api`), with a badge for clients on the main router. `tplink_router` mesh nodes show their backhaul signal as bars.
-- **Clients Behind Access Points:** With `resolve_access_point_clients`, `tplink_router` / `tplink_deco` clients that the router only sees as wired show their SSID, band and access point from a matching Omada tracker.
+- **Clients Behind Access Points:** With `resolve_access_point_clients`, `tplink_router` / `tplink_deco` clients that the router only sees as wired show their SSID, band, access point and signal from a matching Omada client.
 - **Smart Formatting:** Human-readable formatting for traffic, link rates, duration, and signal quality.
 - **Colorized Metrics:** Optional color scales for TX/RX and Up/Down speeds for quick visual scanning.
 - **Signal Quality:** `omada_open_api` clients get the controller's signal quality percentage as a coloured bar next to RSSI; Omada rows can also show SSID, the connected AP / switch, vendor, per-device client count, CPU / memory load, uplink and a pending firmware update badge.
@@ -100,6 +100,7 @@ Detailed matrix: `docs/integration-support.md`
   - EasyMesh: the optional `apName` column shows the node each client is attached to (integration v2.33.0+), clients on the main router get a badge. Add `apName` to `column_layout` to enable it.
   - Linked device: when another integration declares the MAC of a client (same MAC in the device registry), the device icon next to the name opens that integration's device, and its tooltip names the device and the integration. The router and mesh nodes keep their own device. The optional `linkedDevice` column shows the matching device and its integration on client rows only (`tplink_router` and `tplink_deco`). If a link is missing or outdated after adding or removing an integration, reload the dashboard.
   - EasyMesh node trackers (integration v2.41.0+): every mesh node, the main router included, is a row. `apName` shows the node it uplinks through (`parent_mac` resolved to the node name, badge when that is the main router); `signal` shows the backhaul level as filled bars out of 3 behind a BE main router and out of 5 behind other routers (the integration reports 1-3 bars on BE, up to 5 on AX, no dBm; a level above 3 always switches to 5), coloured from red at level 1 to green at the full scale; a cabled backhaul shows `Wired`. Optional `deviceType` (`Main Router` / `Satellite`), `deviceModel` and `clients` (connected client count) fill these rows.
+  - Channel: the optional `channel` column shows the channel of the router radio for each Wi-Fi client's band (integration v2.53.0+ with the Wi-Fi password sensors on). It is empty when the band is on Auto. Clients on a mesh satellite are left empty only when the integration collects EasyMesh client data; otherwise they can show the main router's channel. Add `channel` to `column_layout` to enable it.
   - Header action groups: WiFi and Guest WiFi bands, reboot and data fetching are shown by default; IoT bands, MLO WiFi bands, VPN server/client, the LAN DHCP server switch and the E-WAN connect switch exist but stay hidden until listed in `header_action_groups` (all hold to confirm).
 
 - `tplink_deco`:
@@ -293,9 +294,13 @@ Optional keys, never part of the default layout, add them to `column_layout` whe
 
 # tplink_router / tplink_deco client rows
 - linkedDevice # device of another integration with the same MAC, and its integration
+- snr            # access point clients, with resolve_access_point_clients
+- signalStrength # access point clients, with resolve_access_point_clients
+
+# tplink_router (integration v2.53.0+), omada (HACS ha-omada)
+- channel    # wireless channel
 
 # omada (HACS ha-omada) only
-- channel    # wireless channel
 - wifiMode   # WiFi 4/5/6/7 generation
 - lastSeen   # last time a disconnected client was seen
 
@@ -456,10 +461,10 @@ column_layout:
   - key: apName
   - key: band
   - key: ssid             # omada / omada_open_api
-  - key: channel          # omada only
+  - key: channel          # omada, tplink_router
   - key: wifiMode         # omada only
   - key: signal
-  - key: signalStrength   # omada_open_api only
+  - key: signalStrength   # omada_open_api, access point clients of a router
   - key: lastSeen         # omada only
 ```
 
@@ -471,7 +476,7 @@ Options:
 - `updown_color`: Enable colorized upload/download speeds. Idle cells (`0`) are muted and the lowest traffic band uses the primary text color, so clients with traffic stand out.
 - `show_hidden_entities`: Show hidden switch/button entities in action areas. Default `false`.
 - `linked_client_icons_only` (`tplink_router`): Set to `true` to hide the device icon next to a client name when no other integration matches its MAC. Clicking the name still opens the tracker. Router and mesh node icons and the `linkedDevice` column are unchanged. Default `false`.
-- `resolve_access_point_clients` (`tplink_router`, `tplink_deco`): Opt-in, default `false`. A router only sees the cable of an access point connected to it, so every client of that access point shows as `Wired` / `LAN`. With `true`, an online wired client row shows the client's SSID as the connection, its band and the access point name when exactly one online wireless tracker of a known access point integration (`omada_open_api`, `tplink_omada`, `omada`) has the same MAC. If the matching tracker does not name its access point, the Access Point cell shows `—`. There is no IP matching, a MAC reported by more than one access point tracker is skipped, and the router, mesh nodes and Deco units are never changed.
+- `resolve_access_point_clients` (`tplink_router`, `tplink_deco`): Opt-in, default `false`. A router only sees the cable of an access point connected to it, so every client of that access point shows as `Wired` / `LAN`. With `true`, an online wired client row shows the client's SSID as the connection, its band and the access point name when exactly one online wireless tracker of a known access point integration (`omada_open_api`, `tplink_omada`, `omada`) has the same MAC. `signal` (RSSI), `snr` and `signalStrength` (%) are also filled from the tracker's attributes or, when it has none, from the client's sensors in the same Omada entry. Add `snr` and `signalStrength` to `column_layout` to show them; they stay `—` for the router's own clients. If the matching tracker does not name its access point, the Access Point cell shows `—`. There is no IP matching, a MAC reported by more than one access point tracker is skipped, and the router, mesh nodes and Deco units are never changed.
 - `show_upnp_stats` (`tplink_router`, `tplink_deco`): Opt-in, default `false`. Shows the router's internet status, download and upload speed and WAN uptime from the [UPnP/IGD](https://www.home-assistant.io/integrations/upnp/) integration as chips next to CPU and memory. The UPnP/IGD device is the one with the router device's MAC; there is no address fallback, so with no MAC or no single match nothing is shown. The public IP is not taken from UPnP/IGD. Tap a chip to open its entity; the download and upload tooltips show the data received and sent.
 - `header_action_render`: Header action button style: `icon | name | icon_name`. Default `icon`. Works across all supported integrations when header actions exist.
 - `row_action_render`: Row action button style: `icon | name | icon_name`. Default `icon`. Currently effective for Omada row actions (`omada` / `omada_open_api` / `tplink_omada`).
