@@ -25,7 +25,7 @@ import {
   buildActionDeviceOptions,
   type ActionDeviceOption,
 } from "../utils/action-device-options";
-import { formatSpeed } from "../utils/format";
+import { formatBytes, formatDuration, formatSpeed } from "../utils/format";
 import { buildOmadaClientMetrics, buildOmadaRows, isLikelyOmadaTrackerByAttrs } from "../adapters/omada";
 import {
   applyMeshParentNames,
@@ -51,6 +51,13 @@ import {
 } from "../utils/linked-device";
 import type { LinkedDevice } from "../utils/linked-device";
 import { resolveAccessPointClients } from "../utils/access-point-clients";
+import {
+  collectUpnpStats,
+  findUpnpDevice,
+  isWanDown,
+  mainRouterDevice,
+  type UpnpStats,
+} from "../utils/upnp-stats";
 import type {
   ConfigEntry,
   DeviceRegistryEntry,
@@ -291,6 +298,9 @@ const isEmptySortValue = (value: unknown) => {
   return false;
 };
 
+/** Seconds per unit of a duration sensor, for the UPnP/IGD uptime chip. */
+const DURATION_SECONDS: Record<string, number> = { s: 1, min: 60, h: 3600, d: 86400 };
+
 export class TplinkRouterCard extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -398,6 +408,7 @@ export class TplinkRouterCard extends LitElement {
       ...normalized,
       linked_client_icons_only: config?.linked_client_icons_only === true,
       resolve_access_point_clients: config?.resolve_access_point_clients === true,
+      show_upnp_stats: config?.show_upnp_stats === true,
       columns: undefined,
       column_layout: normalizedColumnLayout.length > 0 ? normalizedColumnLayout : undefined,
       default_filters: normalizedDefaultFilters ?? undefined,
@@ -1312,6 +1323,83 @@ export class TplinkRouterCard extends LitElement {
         composed: true,
       }),
     );
+  }
+
+  /** The UPnP/IGD figures of the selected router, when `show_upnp_stats` is on (not for Omada). */
+  private _getUpnpStats(
+    entryDomain: string | undefined,
+    routerDevice: DeviceRegistryEntry | undefined,
+    entryId?: string,
+  ): UpnpStats {
+    if (this._config?.show_upnp_stats !== true || this._isOmadaDomain(entryDomain)) return {};
+    // On a Deco mesh the selected device can be a satellite; the IGD device has the main Deco's MAC.
+    const matchDevice = mainRouterDevice(this._deviceRegistry, routerDevice, entryId);
+    const device = findUpnpDevice(this._deviceRegistry, matchDevice);
+    return collectUpnpStats(this._entityRegistry, this.hass?.states ?? {}, device?.id);
+  }
+
+  /** WAN chips from the UPnP/IGD integration (`show_upnp_stats`); each opens its entity. */
+  private _renderUpnpChips(stats: UpnpStats) {
+    const t = (key: string, vars?: Record<string, string | number>) => localize(this.hass, key, vars);
+    const format = (state: HassEntity | undefined) => {
+      if (!state) return "";
+      // The uptime sensor reports seconds; a duration reads better than "864,000 s".
+      const seconds = DURATION_SECONDS[String(state.attributes.unit_of_measurement ?? "")];
+      if (seconds && Number.isFinite(Number(state.state)) && state.state !== "") {
+        return formatDuration(Number(state.state) * seconds);
+      }
+      // Byte counters read better scaled (GB) than as a raw count of bytes.
+      if (state.attributes.unit_of_measurement === "B" && Number.isFinite(Number(state.state))) {
+        return formatBytes(Number(state.state));
+      }
+      const formatter = (this.hass as { formatEntityState?: (s: HassEntity) => string } | undefined)
+        ?.formatEntityState;
+      if (formatter) return formatter(state);
+      const unit = state.attributes.unit_of_measurement;
+      return unit ? `${state.state} ${String(unit)}` : state.state;
+    };
+    const chip = (
+      key: string,
+      state: HassEntity | undefined,
+      icon: string,
+      title: string,
+      extraClass = "",
+    ) =>
+      state
+        ? html`
+            <button
+              class="chip stat upnp ${extraClass}"
+              data-upnp=${key}
+              title=${title}
+              @click=${() => this._showMoreInfo(state.entity_id)}
+            >
+              <ha-icon icon=${icon}></ha-icon>${format(state)}
+            </button>
+          `
+        : nothing;
+    const wanDown = isWanDown(stats.wanStatus);
+    return html`
+      ${chip(
+        "wan",
+        stats.wanStatus,
+        wanDown ? "mdi:web-off" : "mdi:web",
+        t("card.upnpWanStatus", { value: format(stats.wanStatus) }),
+        wanDown ? "down" : "",
+      )}
+      ${chip(
+        "download",
+        stats.downloadSpeed,
+        "mdi:download",
+        t("card.upnpDownload", { value: format(stats.dataReceived) || "—" }),
+      )}
+      ${chip(
+        "upload",
+        stats.uploadSpeed,
+        "mdi:upload",
+        t("card.upnpUpload", { value: format(stats.dataSent) || "—" }),
+      )}
+      ${chip("uptime", stats.uptime, "mdi:timer-outline", t("card.upnpUptime"))}
+    `;
   }
 
   private _showDeviceInfo(deviceId: string) {
@@ -2874,6 +2962,7 @@ export class TplinkRouterCard extends LitElement {
         : nonTrackerEntryStates;
     const localUrl = this._getLocalUrl(entryTitle, routerDevice, routerStates);
     const publicIp = this._getPublicIp(routerStates);
+    const upnpStats = this._getUpnpStats(entryDomain, routerDevice, entryId);
     const routerStats = this._getRouterStats(routerStates);
     const routerDetails = this._getRouterDetails(routerStates, routerDevice);
     const routerInfoLines = [
@@ -3103,6 +3192,7 @@ export class TplinkRouterCard extends LitElement {
                     </span>
                   `
         : ""}
+              ${this._renderUpnpChips(upnpStats)}
               ${selectedRouterDeviceId || routerEntityId
         ? html`
                     <button
@@ -3799,6 +3889,7 @@ export class TplinkRouterCard extends LitElement {
         { name: "show_hidden_entities", selector: { boolean: {} } },
         { name: "linked_client_icons_only", selector: { boolean: {} } },
         { name: "resolve_access_point_clients", selector: { boolean: {} } },
+        { name: "show_upnp_stats", selector: { boolean: {} } },
         {
           name: "header_action_render",
           selector: {
@@ -3972,6 +4063,8 @@ export class TplinkRouterCard extends LitElement {
             return t("editor.linkedClientIconsOnly");
           case "resolve_access_point_clients":
             return t("editor.resolveAccessPointClients");
+          case "show_upnp_stats":
+            return t("editor.showUpnpStats");
           case "header_action_render":
             return t("editor.headerActionRender");
           case "row_action_render":
@@ -4024,6 +4117,9 @@ export class TplinkRouterCard extends LitElement {
         }
         if (schema.name === "resolve_access_point_clients") {
           return t("editor.resolveAccessPointClientsHelp");
+        }
+        if (schema.name === "show_upnp_stats") {
+          return t("editor.showUpnpStatsHelp");
         }
         if (schema.name === "show_hidden_entities") {
           return t("editor.showHiddenEntitiesHelp");
