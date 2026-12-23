@@ -23,6 +23,7 @@
 - Action icons fall back to role and name based icons when an integration publishes no `icon` attribute.
 - `tplink_router` / `tplink_deco` (#18): the optional `linkedDevice` column opens the Home Assistant device that another integration registers for a client's MAC. The column stays empty on router and mesh node rows.
 - `tplink_router` / `tplink_deco` (#20): set `resolve_access_point_clients: true` to show the wireless network, band and access point for a wired client with a unique MAC match in Omada. Off by default; an unreported AP name stays blank (`—`).
+- `tplink_router` / `tplink_deco`: with `resolve_access_point_clients: true`, access point clients also show their RSSI (`signal`), `snr` and signal quality (`signalStrength`), read from the access point tracker or the client's `omada_open_api` sensors. While the option is on, the router entry offers the opt-in `snr` and `signalStrength` columns.
 - Card editor: `resolve_access_point_clients` can be switched on in the visual editor.
 - `tplink_router`: set `linked_client_icons_only: true` to hide the name-column icon on clients without a matching device from another integration. Router and mesh node icons are unaffected. The option is off by default.
 - `default_sort` (#24): choose the initial sort column and direction per card in the visual editor or YAML.
