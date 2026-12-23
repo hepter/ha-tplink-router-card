@@ -27,6 +27,8 @@ Last upstream sync: 2026-10-28 (`tplink_router` v2.44.0 with `tplinkrouterc6u` 5
   - Client `channel` (v2.53.0+) is the router radio channel of the client's band; it needs the Wi-Fi password sensors and feeds the opt-in `channel` column.
   - v2.51.0 to v2.52.1 gave Wi-Fi client devices a `tplink_router` identifier in `format_mac` form; `routerHardwareDevices` (`src/utils/linked-device.ts`) ignores it. The router and mesh nodes use the hyphen form.
   - `resolve_access_point_clients` (also `tplink_deco`): RSSI, SNR and signal quality come from the matched Omada tracker's attributes, then from the client's sensors in the same config entry (`src/utils/access-point-clients.ts`).
+  - `resolve_access_point_clients` sources: Omada trackers first, then online Wi-Fi client trackers of `tplink_deco` or of another `tplink_router` entry (network, band and access point name only). `tplink_router` publishes `ap_name` only with EasyMesh data, so `apName` stays `—` for a second router without a mesh.
+  - `show_upnp_stats` (also `tplink_deco`): the core `upnp` device is matched by the router device's MAC and its entities by `translation_key` (`src/utils/upnp-stats.ts`). On a Deco mesh the main Deco is matched (`via_device_id`), with the MAC from its `tplink_deco` identifier when `connections` has none.
 
 ### tplink_deco
 - Support level: **High**

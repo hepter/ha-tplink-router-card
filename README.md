@@ -17,14 +17,14 @@ A Lovelace card for Home Assistant focused on TP-Link client monitoring and quic
 **📊 Rich Data Visualization**
 - **Live Client Table:** Real-time mapping directly from router `device_tracker` entities.
 - **Access Point Column:** See which mesh node / access point each client is attached to (`tplink_router` EasyMesh, `tplink_deco`, `omada`, `omada_open_api`), with a badge for clients on the main router. `tplink_router` mesh nodes show their backhaul signal as bars.
-- **Clients Behind Access Points:** With `resolve_access_point_clients`, `tplink_router` / `tplink_deco` clients that the router only sees as wired show their SSID, band, access point and signal from a matching Omada client.
+- **Clients Behind Access Points:** With `resolve_access_point_clients`, `tplink_router` / `tplink_deco` clients that the router only sees as wired show their network, band and access point from a matching client of Omada, a Deco mesh or a second TP-Link router, plus the signal from Omada.
 - **Smart Formatting:** Human-readable formatting for traffic, link rates, duration, and signal quality.
 - **Colorized Metrics:** Optional color scales for TX/RX and Up/Down speeds for quick visual scanning.
 - **Signal Quality:** `omada_open_api` clients get the controller's signal quality percentage as a coloured bar next to RSSI; Omada rows can also show SSID, the connected AP / switch, vendor, per-device client count, CPU / memory load, uplink and a pending firmware update badge.
 - **Advanced Tooltips:** Hover over Up/Down speeds for a detailed utilization bar, bandwidth load percentage, adaptive transfer units, and current/max Mbps.
 
 **🎛️ Interactive Controls & Actions**
-- **Router Dashboard:** Header featuring local URL, public IP, CPU/MEM summary, and quick actions.
+- **Router Dashboard:** Header featuring local URL, public IP, CPU/MEM summary, optional WAN status, speed and uptime from UPnP/IGD (`show_upnp_stats`), and quick actions.
 - **Customizable Actions:** Row-level and header-level actions with flexible rendering modes (`icon`, `name`, `icon_name`).
 - **Grouped Header Actions:** Header actions are grouped (WiFi, Guest WiFi, IoT WiFi, WiFi MLO, Reboot, Data fetching, Controller, VPN, DHCP server, WAN) and `header_action_groups` decides which groups are shown; groups that can lock you out are off by default.
 - **Hold-to-Confirm:** 1-second hold requirement for destructive actions to prevent accidental clicks.
