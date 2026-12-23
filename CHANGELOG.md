@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 ### Added
 
-- `tplink_router` (integration v2.53.0+): the optional `channel` column shows the router radio channel of Wi-Fi clients.
+- `tplink_router` (integration v2.53.0+, #30): the optional `channel` column shows the router radio channel of Wi-Fi clients.
 - `tplink_router` / `tplink_deco` (#22): with `resolve_access_point_clients: true`, access point clients also show their RSSI (`signal`), `snr` and signal quality (`signalStrength`), read from the access point tracker or the client's sensors. `snr` and `signalStrength` are optional columns.
 
 ### Fixed
 
-- `tplink_router` 2.51.0 to 2.52.1 registered Wi-Fi clients with a `tplink_router` device identifier, which can remain after an update, and the card treated those clients as router hardware: the name icon opened the router-side device, `linkedDevice` stayed empty and `resolve_access_point_clients` left access point clients as `Wired`.
+- #28: `tplink_router` 2.51.0 to 2.52.1 registered Wi-Fi clients with a `tplink_router` device identifier, which can remain after an update, and the card treated those clients as router hardware: the name icon opened the router-side device, `linkedDevice` stayed empty and `resolve_access_point_clients` left access point clients as `Wired`.
 - Omada: a client with `snr` in its name showed its RSSI in the `snr` column.
 
 ## 0.7.0
