@@ -53,6 +53,45 @@ const routerMacsOf = (device: DeviceRegistryEntry | undefined) => {
   return macs;
 };
 
+const isDeco = (device: DeviceRegistryEntry) =>
+  (device.identifiers ?? []).some(([domain]) => domain === "tplink_deco");
+
+const inEntry = (device: DeviceRegistryEntry, entryId: string | undefined) =>
+  !!entryId &&
+  ((device.config_entries ?? []).includes(entryId) ||
+    device.config_entry_id === entryId ||
+    device.primary_config_entry === entryId);
+
+/**
+ * The device to match against UPnP/IGD. `tplink_deco` creates sensors for every node, so the
+ * selected router device can be a satellite whose MAC never matches the IGD device. A satellite is
+ * replaced by the main Deco: its `via_device_id` chain is followed up to the Deco without one or,
+ * when that chain does not lead there, the single main Deco of the same config entry is used.
+ * Any other device is returned as it is.
+ */
+export const mainRouterDevice = (
+  devices: readonly DeviceRegistryEntry[],
+  routerDevice: DeviceRegistryEntry | undefined,
+  entryId?: string,
+): DeviceRegistryEntry | undefined => {
+  if (!routerDevice?.via_device_id || !isDeco(routerDevice)) return routerDevice;
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  const seen = new Set([routerDevice.id]);
+  let current = routerDevice;
+  while (current.via_device_id) {
+    const parent = byId.get(current.via_device_id);
+    if (!parent || !isDeco(parent) || seen.has(parent.id)) break;
+    seen.add(parent.id);
+    current = parent;
+  }
+  if (!current.via_device_id) return current;
+  const mains = devices.filter(
+    (device) =>
+      isDeco(device) && !device.via_device_id && !device.disabled_by && inEntry(device, entryId),
+  );
+  return mains.length === 1 ? mains[0] : routerDevice;
+};
+
 /**
  * The UPnP/IGD device of the selected router: the one enabled `upnp` device with the router
  * device's MAC (from `connections`, or a Deco's `tplink_deco` identifier). Undefined when there is

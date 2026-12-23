@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceRegistryEntry, EntityRegistryEntry, HassEntity } from "../core/types";
-import { collectUpnpStats, findUpnpDevice, isWanDown } from "./upnp-stats";
+import { collectUpnpStats, findUpnpDevice, isWanDown, mainRouterDevice } from "./upnp-stats";
 
 const router: DeviceRegistryEntry = {
   id: "router",
@@ -172,5 +172,37 @@ describe("collectUpnpStats", () => {
     expect(isWanDown(state("sensor.r_wan_status", "Disconnected"))).toBe(true);
     expect(isWanDown(state("sensor.r_wan_status", "Connected"))).toBe(false);
     expect(isWanDown(undefined)).toBe(false);
+  });
+});
+
+describe("mainRouterDevice", () => {
+  const main: DeviceRegistryEntry = {
+    id: "main",
+    identifiers: [["tplink_deco", "40-AE-30-CD-B2-E0"]],
+    config_entries: ["e"],
+  };
+  const sat: DeviceRegistryEntry = {
+    id: "sat",
+    identifiers: [["tplink_deco", "02-00-00-00-00-0A"]],
+    connections: [["mac", "02:00:00:00:00:0a"]],
+    via_device_id: "main",
+    config_entries: ["e"],
+  };
+
+  it("follows a satellite's via_device_id up to the main Deco", () => {
+    expect(mainRouterDevice([main, sat], sat, "e")?.id).toBe("main");
+  });
+
+  it("falls back to the single main Deco of the entry when the chain does not reach it", () => {
+    const orphan = { ...sat, via_device_id: "gone" };
+    expect(mainRouterDevice([main, orphan], orphan, "e")?.id).toBe("main");
+    const other = { ...main, id: "main-2", config_entries: ["e"] };
+    expect(mainRouterDevice([main, other, orphan], orphan, "e")?.id).toBe("sat");
+  });
+
+  it("leaves a main Deco and other routers unchanged", () => {
+    expect(mainRouterDevice([main, sat], main, "e")?.id).toBe("main");
+    const child = { ...router, via_device_id: "x" };
+    expect(mainRouterDevice([router, child], child, "e")?.id).toBe("router");
   });
 });
