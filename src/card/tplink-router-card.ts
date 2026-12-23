@@ -1746,6 +1746,7 @@ export class TplinkRouterCard extends LitElement {
         const metricsByEntry = new Map<string, ReturnType<typeof buildOmadaClientMetrics>>();
         rows = resolveAccessPointClients(rows, states, {
           platformOf: (entityId) => registryByEntity.get(entityId)?.platform,
+          isOwnTracker: (entityId) => registryByEntity.get(entityId)?.config_entry_id === entryId,
           isClientRow: (row) => clientEntityIds.has(row.entity_id),
           metricsOf: (trackerEntityId) => {
             const tracker = registryByEntity.get(trackerEntityId);

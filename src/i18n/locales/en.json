@@ -201,7 +201,7 @@
     "columnFixedStart": "Start",
     "columnFixedEnd": "End",
     "resolveAccessPointClients": "Show access point clients with their network (tplink_router, tplink_deco)",
-    "resolveAccessPointClientsHelp": "A client the router sees as Wired, and that exactly one access point integration (Omada) reports as wireless with the same MAC, shows that network, band and access point.",
+    "resolveAccessPointClientsHelp": "A client the router sees as Wired, and that exactly one access point source reports as wireless with the same MAC, shows that network, band and access point. Omada comes first, then a Deco mesh or a second TP-Link router.",
     "showUpnpStats": "Show WAN figures from UPnP/IGD (tplink_router, tplink_deco)",
     "showUpnpStatsHelp": "Uses the UPnP/IGD integration of the same router (matched by MAC): internet status, download and upload speed, WAN uptime. Nothing is shown when no single UPnP/IGD device has the router's MAC. Tap a figure to open its entity."
   },

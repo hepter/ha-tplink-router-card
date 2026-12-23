@@ -5,6 +5,11 @@
 ### Added
 
 - `tplink_router` / `tplink_deco` (#25): set `show_upnp_stats: true` to show the router's internet status, download and upload speed and WAN uptime from the UPnP/IGD integration of the same router (matched by MAC only, a Deco's MAC also from its `tplink_deco` identifier, and the main Deco when the selected device is a satellite; with no single match nothing is shown). Uptime is shown as a duration. Off by default; it can be switched on in the visual editor.
+- `tplink_router` / `tplink_deco` (#29): `resolve_access_point_clients` also takes the network, band and access point from a Wi-Fi client of a `tplink_deco` entry or of a second `tplink_router` entry. Omada stays first, and a MAC is ambiguous only among trackers of the same group.
+
+### Fixed
+
+- `resolve_access_point_clients`: an access point tracker whose `ssid` is `unknown` (or empty) no longer counts as a Wi-Fi network; the connection then shows `Wi-Fi`.
 
 ## 0.7.1
 

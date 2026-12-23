@@ -1,6 +1,7 @@
 import type { HassEntity } from "../core/types";
 import {
   isTrackerStateOnline,
+  mapTrackerStateToRow,
   normalizeBand,
   normalizeConnection,
   normalizeMac,
@@ -8,6 +9,8 @@ import {
   signalColor,
   signalPercentColor,
   toNumber,
+  type BandType,
+  type ConnectionType,
   type MappedTrackerRow,
 } from "../adapters/tplink";
 
@@ -20,9 +23,21 @@ export const ACCESS_POINT_PLATFORMS: ReadonlySet<string> = new Set([
   "omada",
 ]);
 
+/**
+ * TP-Link integrations whose client trackers can also be a source: a Deco mesh, or a second router
+ * (another config entry) used as an access point. Their attributes are the ones the card already
+ * reads for its own rows, so they are read with the same mapping (same units and labels).
+ */
+export const TPLINK_SOURCE_PLATFORMS: ReadonlySet<string> = new Set([
+  "tplink_deco",
+  "tplink_router",
+]);
+
 export interface ResolveAccessPointOptions {
   /** Integration (entity registry platform) of a device tracker, if known. */
   platformOf: (entityId: string) => string | undefined;
+  /** Trackers of the card's own config entry; they are never a source. */
+  isOwnTracker?: (entityId: string) => boolean;
   /** Whether a router row is a client (not the router, a mesh node or a Deco unit). */
   isClientRow: (row: MappedTrackerRow) => boolean;
   /**
@@ -46,6 +61,15 @@ const firstNumber = (attrs: Record<string, unknown>, keys: string[]) => {
   return null;
 };
 
+// Values integrations publish when they do not know: none of them is a network or an AP name.
+const UNKNOWN_TEXT = new Set(["", "unknown", "unavailable", "none", "null", "—"]);
+
+const knownText = (value: unknown): string => {
+  if (value === null || value === undefined || typeof value === "object") return "";
+  const text = String(value).trim();
+  return UNKNOWN_TEXT.has(text.toLowerCase()) ? "" : text;
+};
+
 const isWirelessAccessPointTracker = (
   state: HassEntity,
   platformOf: ResolveAccessPointOptions["platformOf"],
@@ -58,15 +82,51 @@ const isWirelessAccessPointTracker = (
   if (attrs.wireless === false) return false;
   const type = String(attrs.connection_type ?? "").toLowerCase();
   if (type && type !== "wireless") return false;
-  return Boolean(attrs.connected_ap ?? attrs.ap_name ?? attrs.ssid);
+  return Boolean(
+    knownText(attrs.connected_ap) || knownText(attrs.ap_name) || knownText(attrs.ssid),
+  );
 };
+
+interface TplinkSource {
+  connection: string;
+  connectionType: ConnectionType;
+  band: string;
+  bandType: BandType;
+  apName: string | null;
+}
+
+/**
+ * A client tracker of a Deco mesh or of a second router, read with the card's own TP-Link mapping.
+ * It counts only when it is online, a client (not a mesh node or a Deco unit) and on Wi-Fi: a
+ * known band and a connection that is not wired.
+ */
+const readTplinkSource = (state: HassEntity): TplinkSource | null => {
+  if (!state.entity_id.startsWith("device_tracker.")) return null;
+  if (!isTrackerStateOnline(state.state)) return null;
+  const attrs = state.attributes as Record<string, unknown>;
+  // tplink_router mesh nodes publish is_main_router; Deco units are device_type "deco".
+  if (typeof attrs.is_main_router === "boolean") return null;
+  if (String(attrs.device_type ?? "").toLowerCase() === "deco") return null;
+  const row = mapTrackerStateToRow(state, "Mbps", "auto");
+  if (row.meshRole || row.connectionType === "wired" || row.bandType === "unknown") return null;
+  return {
+    connection: row.connection,
+    connectionType: row.connectionType === "unknown" ? "wifi" : row.connectionType,
+    band: row.band,
+    bandType: row.bandType,
+    apName: row.apNameValue,
+  };
+};
+
+type Source = { state: HassEntity; tplink?: TplinkSource };
 
 /**
  * Opt-in (`resolve_access_point_clients: true`). A router only sees the cable of an access point
  * that is connected to it, so every client of that access point shows on the router as wired.
  * An online wired client row is updated only when exactly one online wireless tracker of a known
- * access point integration has the same MAC. There is no IP fallback, and a MAC reported by more
- * than one access point tracker is skipped, so nothing is guessed when the data conflicts.
+ * access point integration has the same MAC: Omada first, then a Deco mesh or a second
+ * tplink_router entry (never the card's own entry). There is no IP fallback, and a MAC reported by
+ * more than one tracker of the same group is skipped, so nothing is guessed when the data conflicts.
  * Every other row is returned unchanged (same object).
  */
 export const resolveAccessPointClients = <T extends MappedTrackerRow>(
@@ -74,24 +134,59 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
   states: Record<string, HassEntity>,
   options: ResolveAccessPointOptions,
 ): T[] => {
-  const byMac = new Map<string, HassEntity | null>();
+  // Omada first, then TP-Link sources. A MAC is ambiguous only within one group, so a Deco or a
+  // second router reporting the same client never cancels an Omada match.
+  const omada = new Map<string, Source | null>();
+  const tplink = new Map<string, Source | null>();
   for (const state of Object.values(states)) {
-    if (!isWirelessAccessPointTracker(state, options.platformOf)) continue;
+    if (!state.entity_id.startsWith("device_tracker.")) continue;
+    if (options.isOwnTracker?.(state.entity_id)) continue;
+    const platform = options.platformOf(state.entity_id);
+    let source: Source | null = null;
+    let group: Map<string, Source | null> | null = null;
+    if (isWirelessAccessPointTracker(state, options.platformOf)) {
+      source = { state };
+      group = omada;
+    } else if (platform && TPLINK_SOURCE_PLATFORMS.has(platform)) {
+      const tp = readTplinkSource(state);
+      if (tp) {
+        source = { state, tplink: tp };
+        group = tplink;
+      }
+    }
+    if (!source || !group) continue;
     const attrs = state.attributes as Record<string, unknown>;
     const mac = normalizeMac(String(attrs.mac ?? attrs.mac_address ?? ""));
     if (!mac) continue;
-    // Two trackers with the same MAC: ambiguous, so the MAC is not used.
-    byMac.set(mac, byMac.has(mac) ? null : state);
+    // Two trackers of one group with the same MAC: ambiguous, so the MAC is not used.
+    group.set(mac, group.has(mac) ? null : source);
   }
-  if (byMac.size === 0) return rows;
+  if (omada.size === 0 && tplink.size === 0) return rows;
 
   return rows.map((row) => {
     if (!row.isOnline || row.connectionType !== "wired" || row.meshRole) return row;
     if (!row.macNormalized || !options.isClientRow(row)) return row;
-    const source = byMac.get(row.macNormalized);
-    if (!source) return row;
+    const match = omada.has(row.macNormalized)
+      ? omada.get(row.macNormalized)
+      : tplink.get(row.macNormalized);
+    if (!match) return row;
+    if (match.tplink) {
+      // The router-side attributes of a Deco or second router: network, band and access point only.
+      const tp = match.tplink;
+      return {
+        ...row,
+        connection: tp.connection,
+        connectionType: tp.connectionType,
+        band: tp.band,
+        bandType: tp.bandType,
+        apName: tp.apName ?? "—",
+        apNameValue: tp.apName,
+        apIsMainNode: false,
+      };
+    }
+    const source = match.state;
     const attrs = source.attributes as Record<string, unknown>;
-    const ssid = String(attrs.ssid ?? "").trim();
+    const ssid = knownText(attrs.ssid);
     const network = normalizeConnection(ssid);
     // Access points report "5 GHz"; the router helper expects "5G", so drop the spaces first.
     const bandType = normalizeBand(String(attrs.band ?? attrs.radio ?? "").replace(/\s+/g, ""));

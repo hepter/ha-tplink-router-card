@@ -67,7 +67,7 @@ describe("resolveAccessPointClients", () => {
 
   it("ignores trackers that are not from a known access point integration", () => {
     const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
-    expect(resolveAccessPointClients([row], { a: omadaClient }, options({ "device_tracker.phone": "tplink_deco" }))[0]).toBe(row);
+    expect(resolveAccessPointClients([row], { a: omadaClient }, options({ "device_tracker.phone": "unifi" }))[0]).toBe(row);
     expect(resolveAccessPointClients([row], { a: omadaClient }, options({}))[0]).toBe(row);
   });
 
@@ -122,5 +122,144 @@ describe("resolveAccessPointClients", () => {
     const row = routerRow({ connection: "wired", mac: "02:00:00:00:00:01" });
     const [resolved] = resolveAccessPointClients([row], { [omadaClient.entity_id]: omadaClient }, options());
     expect(resolved).toMatchObject({ signal: "—", signalValue: null, snr: "—", snrValue: null, signalStrength: "—" });
+  });
+});
+
+describe("resolveAccessPointClients: Deco and second router sources", () => {
+  const wiredRow = () =>
+    routerRow({ connection: "wired", mac: "AA-BB-CC-DD-EE-FF", ip: "192.168.0.60" });
+  const decoClient = state("device_tracker.guest_tv", {
+    source_type: "router",
+    device_type: "client",
+    mac: "AA-BB-CC-DD-EE-FF",
+    interface: "iot",
+    connection_type: "band5",
+    deco_device: "Living Room",
+  });
+  const secondRouterClient = state("device_tracker.ap_laptop", {
+    source_type: "router",
+    mac: "AA-BB-CC-DD-EE-FF",
+    connection: "host",
+    band: "2G",
+    signal: -40,
+    ap_name: "Archer AX55",
+  });
+
+  it("shows the network, band and Deco of a Deco client", () => {
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [decoClient.entity_id]: decoClient },
+      options({ [decoClient.entity_id]: "tplink_deco" }),
+    );
+    expect(row.connectionType).toBe("iot");
+    expect(row.bandType).toBe("5g");
+    expect(row.band).toBe("5G");
+    expect(row.apName).toBe("Living Room");
+  });
+
+  it("uses a client of a second tplink_router entry, but never a tracker of the card's own entry", () => {
+    const sources = { [secondRouterClient.entity_id]: secondRouterClient };
+    const platforms = { [secondRouterClient.entity_id]: "tplink_router" };
+    const [row] = resolveAccessPointClients([wiredRow()], sources, options(platforms));
+    expect(row.bandType).toBe("2g");
+    expect(row.apName).toBe("Archer AX55");
+    const own = {
+      ...options(platforms),
+      isOwnTracker: (id: string) => id === secondRouterClient.entity_id,
+    };
+    const [unchanged] = resolveAccessPointClients([wiredRow()], sources, own);
+    expect(unchanged.connectionType).toBe("wired");
+  });
+
+  it("copies only the network, band and access point, not the source's other fields", () => {
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [secondRouterClient.entity_id]: secondRouterClient },
+      options({ [secondRouterClient.entity_id]: "tplink_router" }),
+    );
+    expect(row.signalValue).toBeNull();
+    expect(row.signal).toBe(wiredRow().signal);
+  });
+
+  it("keeps the Omada match when a Deco reports the same client", () => {
+    const omada = state("device_tracker.phone", {
+      ...omadaClient.attributes,
+      mac: "AA-BB-CC-DD-EE-FF",
+    });
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [omada.entity_id]: omada, [decoClient.entity_id]: decoClient },
+      options({ [omada.entity_id]: "omada_open_api", [decoClient.entity_id]: "tplink_deco" }),
+    );
+    expect(row.apName).toBe("EAP670");
+    expect(row.connection).toBe("Home IoT");
+  });
+
+  it("skips a MAC reported by two Deco or router clients", () => {
+    const other = state("device_tracker.guest_tv_2", { ...decoClient.attributes });
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [decoClient.entity_id]: decoClient, [other.entity_id]: other },
+      options({ [decoClient.entity_id]: "tplink_deco", [other.entity_id]: "tplink_router" }),
+    );
+    expect(row.connectionType).toBe("wired");
+  });
+
+  it("ignores Deco units, mesh nodes, wired clients and clients with no band", () => {
+    const sources = {
+      "device_tracker.deco_unit": state("device_tracker.deco_unit", {
+        device_type: "deco",
+        mac: "AA-BB-CC-DD-EE-FF",
+        connection_type: ["band5"],
+        deco_device: "Living Room",
+      }),
+      "device_tracker.node": state("device_tracker.node", {
+        is_main_router: false,
+        mac: "AA-BB-CC-DD-EE-FF",
+        band: "5G",
+        connection: "host",
+      }),
+    };
+    const platforms = {
+      "device_tracker.deco_unit": "tplink_deco",
+      "device_tracker.node": "tplink_router",
+    };
+    expect(
+      resolveAccessPointClients([wiredRow()], sources, options(platforms))[0].connectionType,
+    ).toBe("wired");
+    for (const attributes of [
+      { mac: "AA-BB-CC-DD-EE-FF", connection_type: "wired", deco_device: "Living Room" },
+      { mac: "AA-BB-CC-DD-EE-FF", connection: "host" },
+    ]) {
+      const tracker = state("device_tracker.client", attributes);
+      const [row] = resolveAccessPointClients(
+        [wiredRow()],
+        { [tracker.entity_id]: tracker },
+        options({ [tracker.entity_id]: "tplink_deco" }),
+      );
+      expect(row.connectionType).toBe("wired");
+    }
+  });
+
+  it('does not count ssid "unknown" as Wi-Fi', () => {
+    const unknown = state("device_tracker.phone", {
+      source_type: "router",
+      mac: "AA-BB-CC-DD-EE-FF",
+      ssid: "unknown",
+    });
+    const [row] = resolveAccessPointClients(
+      [wiredRow()],
+      { [unknown.entity_id]: unknown },
+      options(),
+    );
+    expect(row.connectionType).toBe("wired");
+    const named = state("device_tracker.phone", { ...unknown.attributes, connected_ap: "EAP670" });
+    const [withAp] = resolveAccessPointClients(
+      [wiredRow()],
+      { [named.entity_id]: named },
+      options(),
+    );
+    expect(withAp.connection).toBe("Wi-Fi");
+    expect(withAp.apName).toBe("EAP670");
   });
 });
