@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `tplink_router` with the per-client Wi-Fi sensors enabled: those sensors register each client's device with a `tplink_router` identifier, so the card counted every such client as router hardware. With `resolve_access_point_clients: true`, an access point client then stayed `Wired` / `LAN`, and its name icon opened the router-side device instead of the device that declares its MAC. A device counts as router hardware only when it has a model or manufacturer, or its `tplink_router` identifier is not a plain `format_mac` MAC (the router and mesh nodes use the hyphen form).
+
 ## 0.7.0
 
 ### Added
