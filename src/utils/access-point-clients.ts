@@ -130,4 +130,3 @@ export const resolveAccessPointClients = <T extends MappedTrackerRow>(
     };
   });
 };
-
